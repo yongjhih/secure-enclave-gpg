@@ -1,7 +1,7 @@
 (() => {
-  // 1. Bilingual switcher (EN / zh-TW)
+  // 1. Bilingual switcher (zh-TW / en)
   const STORAGE_KEY = 'se-gpg-lang';
-  const buttons = document.querySelectorAll('.lang-switch button[data-set-lang]');
+  const langButtons = document.querySelectorAll('.segmented-control button[data-set-lang]');
 
   function detectInitialLang() {
     const params = new URLSearchParams(window.location.search);
@@ -17,7 +17,7 @@
   function applyLang(lang) {
     document.documentElement.setAttribute('data-lang', lang);
     document.documentElement.setAttribute('lang', lang);
-    buttons.forEach((btn) => {
+    langButtons.forEach((btn) => {
       btn.setAttribute('aria-pressed', String(btn.getAttribute('data-set-lang') === lang));
     });
     try {
@@ -27,14 +27,69 @@
 
   applyLang(detectInitialLang());
 
-  buttons.forEach((btn) => {
+  langButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const lang = btn.getAttribute('data-set-lang');
       if (lang) applyLang(lang);
     });
   });
 
-  // 2. Accessible Copy Button using Invoker Commands + progressive fallback
+  // 2. Primer UnderlineNav tabs for Security Modes
+  const tabButtons = Array.from(document.querySelectorAll('[role="tablist"] [role="tab"]'));
+  function activateTab(selectedBtn, moveFocus = false) {
+    tabButtons.forEach((btn) => {
+      const isSelected = btn === selectedBtn;
+      btn.setAttribute('aria-selected', String(isSelected));
+      btn.tabIndex = isSelected ? 0 : -1;
+      const panelId = btn.getAttribute('aria-controls');
+      const panel = panelId ? document.getElementById(panelId) : null;
+      if (panel) panel.hidden = !isSelected;
+    });
+    if (moveFocus) selectedBtn.focus();
+  }
+
+  tabButtons.forEach((btn, idx) => {
+    btn.addEventListener('click', () => activateTab(btn));
+    btn.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        activateTab(tabButtons[(idx + 1) % tabButtons.length], true);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        activateTab(tabButtons[(idx - 1 + tabButtons.length) % tabButtons.length], true);
+      }
+    });
+  });
+
+  // 3. Sidebar scrollspy (IntersectionObserver)
+  const navLinks = Array.from(document.querySelectorAll('.nav-list a[href^="#"]'));
+  const sections = navLinks
+    .map((a) => document.querySelector(a.getAttribute('href')))
+    .filter(Boolean);
+
+  if ('IntersectionObserver' in window && sections.length > 0) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          const id = '#' + visible[0].target.id;
+          navLinks.forEach((link) => {
+            if (link.getAttribute('href') === id) {
+              link.setAttribute('aria-current', 'location');
+            } else {
+              link.removeAttribute('aria-current');
+            }
+          });
+        }
+      },
+      { rootMargin: '-15% 0px -70% 0px', threshold: 0 }
+    );
+    sections.forEach((sec) => observer.observe(sec));
+  }
+
+  // 4. Accessible Copy Button (Invoker Commands + progressive fallback)
   const timers = new WeakMap();
   let lastMessage = '';
 

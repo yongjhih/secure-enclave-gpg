@@ -62,7 +62,7 @@ git clone git@github.com:yongjhih/secure-enclave-gpg.git
 cd secure-enclave-gpg
 swift build -c release
 mkdir -p ~/.local/bin
-cp .build/release/se-gpg ~/.local/bin/se-gpg
+install -m 755 .build/release/se-gpg ~/.local/bin/se-gpg
 ```
 
 確認 `~/.local/bin` 已在你的 `PATH` 中。

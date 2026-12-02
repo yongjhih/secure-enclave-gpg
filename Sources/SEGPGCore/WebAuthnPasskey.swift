@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import AppKit
 import Darwin
 
 // MARK: - Base64URL Helpers
@@ -480,10 +481,14 @@ public final class WebAuthnLocalServer {
             label: label
         )
 
+        let previousApp = NSWorkspace.shared.frontmostApplication
         openInBrowser(url: origin)
         fputs("[se-gpg] Passkey registration opened at \(origin) (complete in browser)...\n", stderr)
 
         let bodyData = try serveUntilCallback(serverFD: serverFD, html: html, timeoutSeconds: timeoutSeconds)
+        usleep(350_000)
+        closeTabIfOptedIn(urlPrefix: origin)
+        restoreFocus(to: previousApp)
         let payload = try JSONDecoder().decode(RegistrationPayload.self, from: bodyData)
         if let err = payload.error, !err.isEmpty {
             throw WebAuthnError.userCancelled(err)
@@ -521,10 +526,14 @@ public final class WebAuthnLocalServer {
             reason: reason
         )
 
+        let previousApp = NSWorkspace.shared.frontmostApplication
         openInBrowser(url: origin)
         fputs("[se-gpg] Passkey activation opened at \(origin) (complete in browser)...\n", stderr)
 
         let bodyData = try serveUntilCallback(serverFD: serverFD, html: html, timeoutSeconds: timeoutSeconds)
+        usleep(350_000)
+        closeTabIfOptedIn(urlPrefix: origin)
+        restoreFocus(to: previousApp)
         let payload = try JSONDecoder().decode(AssertionPayload.self, from: bodyData)
         if let err = payload.error, !err.isEmpty {
             throw WebAuthnError.userCancelled(err)
@@ -702,6 +711,65 @@ public final class WebAuthnLocalServer {
         try? proc.run()
     }
 
+    private static func restoreFocus(to app: NSRunningApplication?) {
+        guard let app, !app.isTerminated else { return }
+        app.activate(options: [.activateIgnoringOtherApps])
+    }
+
+    /// Optional opt-in (`SE_GPG_AUTO_CLOSE_TAB=1`) AppleScript helper to close the exact localhost tab
+    /// in browsers that block JS `window.close()` for tabs opened via `/usr/bin/open`.
+    private static func closeTabIfOptedIn(urlPrefix: String) {
+        guard ProcessInfo.processInfo.environment["SE_GPG_AUTO_CLOSE_TAB"] == "1" else { return }
+        let safePrefix = urlPrefix.replacingOccurrences(of: "\"", with: "")
+        let script = """
+        set targetPrefix to "\(safePrefix)"
+        tell application "System Events"
+            set frontName to name of first application process whose frontmost is true
+        end tell
+        if frontName is "Safari" then
+            tell application "Safari"
+                repeat with w in windows
+                    repeat with t in (tabs of w)
+                        if (URL of t as text) starts with targetPrefix then
+                            close t
+                            return
+                        end if
+                    end repeat
+                end repeat
+            end tell
+        else if frontName is in {"Google Chrome", "Brave Browser", "Microsoft Edge", "Chromium"} then
+            tell application frontName
+                repeat with w in windows
+                    repeat with t in (tabs of w)
+                        if (URL of t as text) starts with targetPrefix then
+                            close t
+                            return
+                        end if
+                    end repeat
+                end repeat
+            end tell
+        else if frontName is "Arc" then
+            tell application "Arc"
+                repeat with w in windows
+                    repeat with t in (tabs of w)
+                        if (URL of t as text) starts with targetPrefix then
+                            close t
+                            return
+                        end if
+                    end repeat
+                end repeat
+            end tell
+        end if
+        """
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        proc.arguments = ["-e", script]
+        proc.standardOutput = FileHandle(forWritingAtPath: "/dev/null")
+        proc.standardError = FileHandle(forWritingAtPath: "/dev/null")
+        try? proc.run()
+        proc.waitUntilExit()
+    }
+
     private static func escapeJS(_ s: String) -> String {
         s.replacingOccurrences(of: "\\", with: "\\\\")
          .replacingOccurrences(of: "\"", with: "\\\"")
@@ -770,9 +838,10 @@ public final class WebAuthnLocalServer {
                 attestationObject: bufToB64u(cred.response.attestationObject)
               })
             });
-            statusEl.textContent = 'Passkey registered! You can close this tab.';
+            statusEl.textContent = 'Passkey registered! Returning to terminal...';
             statusEl.className = 'status ok';
             document.getElementById('btn').disabled = true;
+            setTimeout(() => { window.open('', '_self'); window.close(); }, 300);
           } catch (e) {
             statusEl.textContent = 'Error: ' + e.message;
             statusEl.className = 'status err';
@@ -850,9 +919,10 @@ public final class WebAuthnLocalServer {
                 signature: bufToB64u(assertion.response.signature)
               })
             });
-            statusEl.textContent = 'Activated! You can close this tab and return to terminal.';
+            statusEl.textContent = 'Activated! Returning to terminal...';
             statusEl.className = 'status ok';
             document.getElementById('btn').disabled = true;
+            setTimeout(() => { window.open('', '_self'); window.close(); }, 300);
           } catch (e) {
             inFlight = false;
             statusEl.textContent = 'Prompt requires interaction or failed: ' + e.message;

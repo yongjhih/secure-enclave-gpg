@@ -4,428 +4,511 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
-  <title>secure-enclave-gpg (se-gpg) — Apple Secure Enclave OpenPGP Git Signing</title>
-  <meta name="description" content="Real OpenPGP (ECDSA NIST P-256) Git commit signing backed by macOS Apple Secure Enclave with a hardware-capped 5-minute auto-sign window and Touch ID / WebAuthn Passkey re-activation." />
+  <title>secure-enclave-gpg — OpenPGP Git Signing in Apple Secure Enclave</title>
+  <meta name="description" content="Standard OpenPGP (ECDSA NIST P-256) Git commit signing backed by macOS Apple Secure Enclave with a strict 5-minute auto-sign window and Touch ID / WebAuthn Passkey re-activation." />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="#">
-        <span class="brand-mark" aria-hidden="true">SE</span>
-        <span>secure-enclave-gpg</span>
-      </a>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#scenarios"><span class="lang-zh">應用場景</span><span class="lang-en">Use Cases</span></a>
-        <a href="#architecture"><span class="lang-zh">架構原理</span><span class="lang-en">Architecture</span></a>
-        <a href="#modes"><span class="lang-zh">安全模式</span><span class="lang-en">Security Modes</span></a>
-        <a href="#quickstart"><span class="lang-zh">快速開始</span><span class="lang-en">Quick Start</span></a>
-        <a href="https://github.com/yongjhih/secure-enclave-gpg" target="_blank" rel="noopener">GitHub</a>
-        <div class="lang-switch" role="group" aria-label="Language">
+  <header class="primer-header">
+    <div class="primer-header-inner">
+      <div class="repo-breadcrumb">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M6.5 5.5a4 4 0 1 1 2.731 3.795.75.75 0 0 0-.768.18L7.44 10.5H6.25a.75.75 0 0 0-.75.75v1.19l-.06.06H4.25a.75.75 0 0 0-.75.75v1.19l-.06.06H1.75a.25.25 0 0 1-.25-.25v-1.69l5.024-5.023a.75.75 0 0 0 .181-.768A3.995 3.995 0 0 1 6.5 5.5Zm4-5.5a5.5 5.5 0 0 0-5.348 6.788L.22 11.72a.75.75 0 0 0-.22.53v2C0 15.216.784 16 1.75 16h2a.75.75 0 0 0 .53-.22l.5-.5a.75.75 0 0 0 .22-.53V14h.75a.75.75 0 0 0 .53-.22l.5-.5a.75.75 0 0 0 .22-.53V12h.75a.75.75 0 0 0 .53-.22l.932-.932A5.5 5.5 0 1 0 10.5 0Zm.5 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/>
+        </svg>
+        <a href="https://github.com/yongjhih" target="_blank" rel="noopener">yongjhih</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a class="repo-name" href="#overview">secure-enclave-gpg</a>
+        <span class="label">v0.1.0</span>
+      </div>
+
+      <div class="header-controls">
+        <div class="segmented-control" role="group" aria-label="Language">
           <button type="button" data-set-lang="zh-TW" aria-pressed="true">繁中</button>
           <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
         </div>
-      </nav>
+        <a class="btn" href="https://github.com/yongjhih/secure-enclave-gpg" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </div>
     </div>
   </header>
 
-  <main>
-    <!-- Hero -->
-    <section class="hero">
-      <div class="badge-row">
-        <span class="pill pill-verified">● GitHub GPG Verified</span>
-        <span class="pill pill-accent">Apple Secure Enclave · NIST P-256</span>
-        <span class="pill">RFC 4880 / RFC 6637 OpenPGP</span>
-        <span class="pill">Touch ID + WebAuthn Passkey</span>
+  <div class="docs-shell">
+    <aside class="sidebar" aria-label="Documentation navigation">
+      <div class="nav-group-title">
+        <span class="lang-zh">文件導覽</span>
+        <span class="lang-en">On this page</span>
       </div>
+      <ul class="nav-list">
+        <li><a href="#overview" aria-current="location"><span class="lang-zh">總覽與驗證範例</span><span class="lang-en">Overview</span></a></li>
+        <li><a href="#scenarios"><span class="lang-zh">六大應用場景</span><span class="lang-en">Application Scenarios</span></a></li>
+        <li><a href="#architecture"><span class="lang-zh">架構與 Passkey 機制</span><span class="lang-en">Architecture &amp; Passkey</span></a></li>
+        <li><a href="#modes"><span class="lang-zh">安全模式與比較</span><span class="lang-en">Security Modes</span></a></li>
+        <li><a href="#quickstart"><span class="lang-zh">快速開始</span><span class="lang-en">Quick Start</span></a></li>
+        <li><a href="#cli"><span class="lang-zh">CLI 指令參考</span><span class="lang-en">CLI Reference</span></a></li>
+      </ul>
 
-      <h1>
-        <span class="lang-zh">把 GPG 私鑰鎖進 Apple Secure Enclave，超時用 Passkey 激活</span>
-        <span class="lang-en">Hardware-Locked OpenPGP Git Signing in Apple Secure Enclave</span>
-      </h1>
-
-      <p class="hero-lead">
-        <span class="lang-zh">
-          <code>se-gpg</code> 是專為 macOS 打造的零外部相依 Swift CLI。私鑰直接在 Apple Secure Enclave 晶片內產生且永不匯出，輸出 100% 標準 OpenPGP 簽章（<code>git verify-commit</code> 與 GitHub Verified 原生驗證）；內建嚴格 5 分鐘免重複驗證視窗，超時自動以 Touch ID 或 WebAuthn / FIDO2 Passkey 重新激活。
-        </span>
-        <span class="lang-en">
-          <code>se-gpg</code> is a zero-dependency macOS Swift CLI that generates non-exportable ECDSA P-256 keys inside Apple Secure Enclave and emits 100% standard OpenPGP signatures verified natively by <code>gpg</code> and GitHub. Enjoy frictionless auto-signing inside a strict hardware-capped 5-minute window, with Touch ID and WebAuthn/FIDO2 Passkey re-activation on timeout.
-        </span>
-      </p>
-
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="#quickstart">
-          <span class="lang-zh">3 分鐘完成設定</span>
-          <span class="lang-en">Quick Start</span>
-        </a>
-        <a class="btn" href="#scenarios">
-          <span class="lang-zh">瀏覽 6 大應用場景</span>
-          <span class="lang-en">Explore 6 Use Cases</span>
-        </a>
-        <a class="btn" href="https://github.com/yongjhih/secure-enclave-gpg" target="_blank" rel="noopener">
-          <span class="lang-zh">檢視原始碼</span>
-          <span class="lang-en">View on GitHub</span>
-        </a>
-      </div>
-
-      <div class="hero-stats">
-        <div class="stat-card">
-          <div class="stat-label"><span class="lang-zh">私鑰存放位置</span><span class="lang-en">Private Key Storage</span></div>
-          <div class="stat-value">Apple Secure Enclave</div>
+      <div class="sidebar-meta">
+        <div class="sidebar-meta-row">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm3.78 5.22a.75.75 0 0 0-1.06 0L7 8.94 5.28 7.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l4.25-4.25a.75.75 0 0 0 0-1.06Z"/></svg>
+          <span>RFC 4880 · RFC 6637</span>
         </div>
-        <div class="stat-card">
-          <div class="stat-label"><span class="lang-zh">簽章演算法與標準</span><span class="lang-en">Signature Standard</span></div>
-          <div class="stat-value">OpenPGP v4 · ECDSA P-256</div>
+        <div class="sidebar-meta-row">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z"/></svg>
+          <span>ECDSA NIST P-256</span>
         </div>
-        <div class="stat-card">
-          <div class="stat-label"><span class="lang-zh">免驗證硬體視窗上限</span><span class="lang-en">Max Auto-Sign Window</span></div>
-          <div class="stat-value">300s (5 min hard cap)</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label"><span class="lang-zh">超時重新激活</span><span class="lang-en">Timeout Activation</span></div>
-          <div class="stat-value">Touch ID / Passkey (FIDO2)</div>
+        <div class="sidebar-meta-row">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7-3.25v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5a.75.75 0 0 1 1.5 0Z"/></svg>
+          <span>Max TTL: 300s (5 min)</span>
         </div>
       </div>
-    </section>
+    </aside>
 
-    <!-- Use Cases / Application Scenarios -->
-    <section id="scenarios" class="doc-section">
-      <div class="section-kicker"><span class="lang-zh">APPLICATION SCENARIOS</span><span class="lang-en">APPLICATION SCENARIOS</span></div>
-      <h2>
-        <span class="lang-zh">六大核心應用場景</span>
-        <span class="lang-en">Six Real-World Application Scenarios</span>
-      </h2>
-      <p class="section-intro">
-        <span class="lang-zh">為什麼需要「硬體私鑰 + 5 分鐘自動簽章 + Passkey 重新激活」？以下是最常碰到的開發與資安情境。</span>
-        <span class="lang-en">Why combine a hardware-bound Secure Enclave key, a strict 5-minute grace window, and Passkey re-activation? Here is where <code>se-gpg</code> shines in day-to-day engineering.</span>
-      </p>
+    <main class="content">
+      <!-- Overview -->
+      <section id="overview" class="page-intro">
+        <h1>
+          <span class="lang-zh">把 GPG 私鑰鎖進 Apple Secure Enclave，超時由 Passkey 重新激活</span>
+          <span class="lang-en">OpenPGP Git Commit Signing Backed by Apple Secure Enclave</span>
+        </h1>
+        <p class="lead">
+          <span class="lang-zh">
+            <code>se-gpg</code> 是零外部相依的 macOS Swift CLI：私鑰直接在 Apple Secure Enclave 安全晶片內產生且永不匯出，產出標準 OpenPGP v4 ECDSA P-256 簽章；在最長 5 分鐘硬體視窗內 <code>git commit</code> 自動簽章，超時後由 Touch ID 或 WebAuthn / FIDO2 Passkey 重新激活。
+          </span>
+          <span class="lang-en">
+            <code>se-gpg</code> is a zero-dependency macOS Swift CLI that binds non-exportable ECDSA NIST P-256 private keys inside Apple Secure Enclave and outputs standard OpenPGP v4 signatures. Commits auto-sign seamlessly within a hardware-capped 5-minute window and re-activate via Touch ID or WebAuthn/FIDO2 Passkey once expired.
+          </span>
+        </p>
 
-      <div class="scenario-grid">
-        <!-- Scenario 1 -->
-        <article class="scenario-card">
-          <div class="scenario-head">
-            <span class="scenario-num">01</span>
-            <span class="scenario-tag">AI Agents</span>
+        <div class="intro-actions">
+          <a class="btn btn-primary" href="#quickstart">
+            <span class="lang-zh">快速開始</span>
+            <span class="lang-en">Get started</span>
+          </a>
+          <a class="btn" href="#scenarios">
+            <span class="lang-zh">查看應用場景</span>
+            <span class="lang-en">Application scenarios</span>
+          </a>
+          <a class="btn" href="https://github.com/yongjhih/secure-enclave-gpg/blob/main/README.zh-TW.md" target="_blank" rel="noopener">
+            <span class="lang-zh">閱讀中文 README</span>
+            <span class="lang-en">README (zh-TW)</span>
+          </a>
+        </div>
+
+        <!-- Authentic GitHub Primer Commit Verification Artifact -->
+        <div class="primer-box" aria-label="Verified GitHub commit signature example">
+          <div class="primer-box-header">
+            <div class="commit-main">
+              <div class="commit-title">Implement se-gpg: OpenPGP P-256 git signing backed by macOS Secure Enclave</div>
+              <div class="commit-sub">
+                <span>Yongjhih Chen</span>
+                <span>committed via <code>se-gpg</code></span>
+              </div>
+            </div>
+            <div class="commit-badges">
+              <span class="label label-verified">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
+                Verified
+              </span>
+              <span class="commit-sha">f0ef858</span>
+            </div>
           </div>
-          <h3>
-            <span class="lang-zh">AI Coding Agent 與自動化工作流護欄</span>
-            <span class="lang-en">Guardrails for AI Coding Agents &amp; Automation</span>
-          </h3>
-          <p class="lang-zh">
-            使用 Antigravity、Claude Code、Codex 或自動化腳本整理 commit 時，長期開啟無保護的 <code>gpg-agent</code> cache 風險極高；但完全關閉自動簽章又會讓每次 agent commit 卡住。透過 <code>se-gpg</code>，你在監督期間激活一次（最長 5 分鐘），視窗內 agent 可順暢產出 Verified commit；時間一到立刻硬體鎖死，防止背景程式未授權簽名。
-          </p>
-          <p class="lang-en">
-            When delegating commits to AI coding agents (Antigravity, Claude Code, Codex) or refactor scripts, leaving a software GPG key cached for hours is risky, yet per-commit prompts break flow. Unlock <code>se-gpg</code> while actively supervising; the agent signs cleanly inside the ≤5m window, then the session auto-locks so background processes can never sign silently.
-          </p>
-          <div class="scenario-rec">
-            <span class="lang-zh"><strong>建議配置：</strong><code>se-gpg init --ttl 300 --setup-git</code>，工作結束可隨時 <code>se-gpg lock</code>。</span>
-            <span class="lang-en"><strong>Recommended:</strong> <code>se-gpg init --ttl 300 --setup-git</code>; run <code>se-gpg lock</code> when stepping away.</span>
+          <div class="primer-box-row verified-detail">
+            <dl class="verified-kv">
+              <dt><span class="lang-zh">簽章金鑰硬體</span><span class="lang-en">Hardware keystore</span></dt>
+              <dd>Apple Secure Enclave (NIST P-256)</dd>
+            </dl>
+            <dl class="verified-kv">
+              <dt><span class="lang-zh">GPG 金鑰 ID</span><span class="lang-en">GPG key ID</span></dt>
+              <dd>2F123F33937B7B63</dd>
+            </dl>
+            <dl class="verified-kv">
+              <dt><span class="lang-zh">自動簽章視窗</span><span class="lang-en">Auto-sign window</span></dt>
+              <dd>&lt;= 300s · auto-invalidate on expiry</dd>
+            </dl>
+            <dl class="verified-kv">
+              <dt><span class="lang-zh">超時激活方式</span><span class="lang-en">Timeout activation</span></dt>
+              <dd>Touch ID / WebAuthn Passkey</dd>
+            </dl>
           </div>
-        </article>
+        </div>
+      </section>
 
-        <!-- Scenario 2 -->
-        <article class="scenario-card">
-          <div class="scenario-head">
-            <span class="scenario-num">02</span>
-            <span class="scenario-tag">Git Rebase</span>
+      <!-- Six Application Scenarios -->
+      <section id="scenarios" class="doc-section">
+        <h2>
+          <span class="lang-zh">六大應用場景</span>
+          <span class="lang-en">Application Scenarios</span>
+        </h2>
+        <p>
+          <span class="lang-zh">從 AI 開發助手護欄、高頻 rebase 到企業 SOC 2 / SLSA 供應鏈合規，<code>se-gpg</code> 讓硬體安全與開發流暢度同時成立。</span>
+          <span class="lang-en">From AI agent guardrails and high-velocity rebases to SOC 2 / SLSA compliance, <code>se-gpg</code> pairs non-exportable hardware security with uninterrupted local flow.</span>
+        </p>
+
+        <div class="primer-box">
+          <!-- Scenario 1 -->
+          <div class="primer-box-row">
+            <div class="scenario-item">
+              <svg class="scenario-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.75 7.5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5a.75.75 0 0 1 .75-.75Zm5.25.75a.75.75 0 0 0-1.5 0v1.5a.75.75 0 0 0 1.5 0v-1.5Z"/><path d="M6.25 0h2A.75.75 0 0 1 9 .75V3.5h3.25a2.25 2.25 0 0 1 2.25 2.25V8h.75a.75.75 0 0 1 0 1.5h-.75v2.75a2.25 2.25 0 0 1-2.25 2.25h-8.5a2.25 2.25 0 0 1-2.25-2.25V9.5H.75a.75.75 0 0 1 0-1.5h.75V5.75A2.25 2.25 0 0 1 3.75 3.5H7.5v-2H6.25a.75.75 0 0 1 0-1.5ZM3.75 5a.75.75 0 0 0-.75.75v6.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-6.5a.75.75 0 0 0-.75-.75h-8.5Z"/></svg>
+              <div>
+                <div class="scenario-title-row">
+                  <h3>
+                    <span class="lang-zh">AI Coding Agent 與自動化工作流護欄</span>
+                    <span class="lang-en">Guardrails for AI Coding Agents &amp; Automated Workflows</span>
+                  </h3>
+                  <span class="label label-accent">AI Agents</span>
+                </div>
+                <p class="scenario-body">
+                  <span class="lang-zh">搭配 Antigravity、Claude Code、Codex 或重構腳本送出 commit 時，把軟體 GPG 金鑰長期緩存在背景風險過高；但每筆跳驗證又會讓自動化中斷。在你親自監督時透過 Passkey / Touch ID 開啟最多 5 分鐘視窗，時間一到自動呼叫 <code>LAContext.invalidate()</code> 上鎖，徹底防範背景程式偷簽。</span>
+                  <span class="lang-en">When AI coding agents (Antigravity, Claude Code, Codex) commit on your behalf, caching a software GPG key for hours is unsafe while per-commit prompts break automation. Activate a supervised ≤5-minute window once; the session auto-invalidates on timeout so background processes can never sign silently.</span>
+                </p>
+                <div class="scenario-cmd">
+                  <span class="lang-zh"><strong>建議指令：</strong><code>se-gpg init --ttl 300 --setup-git</code>，離開座位前可執行 <code>se-gpg lock</code> 立即上鎖。</span>
+                  <span class="lang-en"><strong>Recommended:</strong> <code>se-gpg init --ttl 300 --setup-git</code>; run <code>se-gpg lock</code> when stepping away.</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <h3>
-            <span class="lang-zh">高頻本地開發與大量 <code>git rebase</code></span>
-            <span class="lang-en">High-Velocity Commits &amp; Interactive Rebase</span>
-          </h3>
-          <p class="lang-zh">
-            整理 15 筆歷史 commit 做 <code>git rebase -i</code> 或 <code>cherry-pick</code> 時，要求「每筆觸碰一次硬體金鑰」會讓手指按到崩潰甚至觸發 timeout 失敗。<code>se-gpg</code> 僅在第一筆或超時時跳出驗證，其餘在 5 分鐘內的 commit 毫秒級自動完成簽章。
-          </p>
-          <p class="lang-en">
-            Rebasing 15 commits with a touch-per-signature hardware token quickly turns painful or triggers background timeouts. <code>se-gpg</code> prompts once on the first commit, then signs the entire rebase batch in milliseconds inside the active 5-minute window.
-          </p>
-          <div class="scenario-rec">
-            <span class="lang-zh"><strong>實測效果：</strong>連續重簽多筆 commit 只觸發 1 次驗證，全部即時 <code>Good signature</code>。</span>
-            <span class="lang-en"><strong>Result:</strong> One activation signs an entire rebase batch with verified OpenPGP signatures.</span>
+
+          <!-- Scenario 2 -->
+          <div class="primer-box-row">
+            <div class="scenario-item">
+              <svg class="scenario-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z"/></svg>
+              <div>
+                <div class="scenario-title-row">
+                  <h3>
+                    <span class="lang-zh">高頻開發與批次 <code>git rebase</code> 重簽</span>
+                    <span class="lang-en">High-Velocity Commits &amp; Batch <code>git rebase</code></span>
+                  </h3>
+                  <span class="label">Git Rebase</span>
+                </div>
+                <p class="scenario-body">
+                  <span class="lang-zh">整理十幾筆歷史 commit 做 <code>git rebase -i</code> 或 <code>cherry-pick</code> 時，逐筆觸碰硬體金鑰不僅耗時，還常因背景無 TTY 造成逾時中斷。<code>se-gpg</code> 僅在第一筆 commit 觸發驗證，其餘在 5 分鐘內的整批 commit 全部在毫秒內完成硬體簽章。</span>
+                  <span class="lang-en">Interactive rebases and cherry-picks break down when a hardware token demands a physical touch per commit. <code>se-gpg</code> activates once on the first commit and signs every remaining commit in the batch within milliseconds inside the active 5-minute window.</span>
+                </p>
+                <div class="scenario-cmd">
+                  <span class="lang-zh"><strong>批次重簽：</strong><code>git rebase --root --force-rebase</code>（首筆驗證後，其餘全自動完成）。</span>
+                  <span class="lang-en"><strong>Re-sign branch:</strong> <code>git rebase --root --force-rebase</code> (one activation signs every commit).</span>
+                </div>
+              </div>
+            </div>
           </div>
-        </article>
 
-        <!-- Scenario 3 -->
-        <article class="scenario-card">
-          <div class="scenario-head">
-            <span class="scenario-num">03</span>
-            <span class="scenario-tag">SOC 2 / SLSA</span>
+          <!-- Scenario 3 -->
+          <div class="primer-box-row">
+            <div class="scenario-item">
+              <svg class="scenario-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.467.133a1.748 1.748 0 0 1 1.066 0l5.25 1.68A1.75 1.75 0 0 1 15 3.48V7c0 1.566-.32 3.182-1.303 4.682-.983 1.498-2.585 2.813-5.032 3.855a1.697 1.697 0 0 1-1.33 0c-2.447-1.042-4.049-2.357-5.032-3.855C1.32 10.182 1 8.566 1 7V3.48a1.75 1.75 0 0 1 1.217-1.667Zm.61 1.429a.25.25 0 0 0-.153 0l-5.25 1.68a.25.25 0 0 0-.174.238V7c0 1.358.275 2.666 1.057 3.86.784 1.194 2.121 2.34 4.366 3.297a.196.196 0 0 0 .154 0c2.245-.956 3.582-2.104 4.366-3.298C13.225 9.666 13.5 8.36 13.5 7V3.48a.251.251 0 0 0-.174-.237l-5.25-1.68Z"/></svg>
+              <div>
+                <div class="scenario-title-row">
+                  <h3>
+                    <span class="lang-zh">企業合規與供應鏈防竄改（SOC 2 / SLSA）</span>
+                    <span class="lang-en">Enterprise Compliance &amp; Supply-Chain Security (SOC 2 / SLSA)</span>
+                  </h3>
+                  <span class="label label-verified">Hardware HSM</span>
+                </div>
+                <p class="scenario-body">
+                  <span class="lang-zh">許多企業內規要求標準 <strong>OpenPGP (GPG)</strong> 簽章並禁止磁碟存放可匯出私鑰。<code>se-gpg</code> 直接利用每台 Apple Silicon Mac 內建的 Secure Enclave 作為不可匯出的 OpenPGP HSM，無需額外採購 USB 硬體 token，亦不怕外接金鑰遺失或忘帶。</span>
+                  <span class="lang-en">Compliance programs frequently mandate standard <strong>OpenPGP (GPG)</strong> commit signing while banning exportable private keys on disk. <code>se-gpg</code> turns every Apple Silicon Mac's Secure Enclave into a non-exportable OpenPGP HSM, with no extra USB tokens to procure or lose.</span>
+                </p>
+                <div class="scenario-cmd">
+                  <span class="lang-zh"><strong>安全邊界：</strong><code>~/.se-gpg/key.se</code> 由本機硬體 UID 加密，複製到他機無法解密。</span>
+                  <span class="lang-en"><strong>Hardware lock:</strong> <code>~/.se-gpg/key.se</code> is sealed to the local Secure Enclave UID and unusable on any other Mac.</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <h3>
-            <span class="lang-zh">企業資安合規與零私鑰落地</span>
-            <span class="lang-en">Enterprise Compliance &amp; Supply-Chain Security</span>
-          </h3>
-          <p class="lang-zh">
-            許多企業資安規範強制要求標準 <strong>OpenPGP (GPG)</strong> commit 簽章（不接受 SSH 簽章），同時禁止可匯出的明文/弱保護私鑰存在筆電磁碟。<code>se-gpg</code> 直接把每台 Apple Silicon Mac 的 Secure Enclave 變成合規的 OpenPGP 硬體安全模組，免採購額外 USB token、不怕遺失。
-          </p>
-          <p class="lang-en">
-            Compliance policies (SOC 2, SLSA) often require standard <strong>OpenPGP (GPG)</strong> commit signatures while prohibiting exportable private keys on disk. <code>se-gpg</code> turns every Apple Silicon Mac's built-in Secure Enclave into a non-exportable OpenPGP HSM—no extra hardware tokens to buy or lose.
-          </p>
-          <div class="scenario-rec">
-            <span class="lang-zh"><strong>安全邊界：</strong><code>key.se</code> 綁定單機硬體 UID，複製到他機完全無效。</span>
-            <span class="lang-en"><strong>Security boundary:</strong> <code>key.se</code> is sealed to the Mac's Secure Enclave UID and useless off-device.</span>
+
+          <!-- Scenario 4 -->
+          <div class="primer-box-row">
+            <div class="scenario-item">
+              <svg class="scenario-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm.061 3.073a4 4 0 1 0-5.123 0 6.004 6.004 0 0 0-3.431 5.142.75.75 0 0 0 1.498.07 4.5 4.5 0 0 1 8.99 0 .75.75 0 1 0 1.498-.07 6.005 6.005 0 0 0-3.432-5.142Z"/></svg>
+              <div>
+                <div class="scenario-title-row">
+                  <h3>
+                    <span class="lang-zh">Passkey 生態串接與闔蓋外接螢幕工作流</span>
+                    <span class="lang-en">Passkey Ecosystem (iCloud / 1Password / YubiKey) &amp; Clamshell Mode</span>
+                  </h3>
+                  <span class="label label-attention">2FA / Hybrid</span>
+                </div>
+                <p class="scenario-body">
+                  <span class="lang-zh">若團隊已導入 1Password Passkey、iCloud Keychain Passkey 或 YubiKey，<code>se-gpg</code> 內建純 Swift WebAuthn ES256 驗證器：在嚴格 <code>touchid</code> 模式作為 <strong>Passkey + Touch ID 雙因子 2FA</strong>；在 <code>hybrid</code> 模式則可單獨以 Passkey 激活（極適合 MacBook 闔蓋外接螢幕時使用 iPhone / YubiKey 解鎖）。</span>
+                  <span class="lang-en">Integrate existing 1Password, iCloud Keychain, or YubiKey Passkeys using <code>se-gpg</code>'s built-in CBOR/ES256 verifier: enforce <strong>Passkey + Touch ID 2FA</strong> in strict <code>touchid</code> mode, or unlock in one step in <code>hybrid</code> mode (ideal for clamshell MacBook setups).</span>
+                </p>
+                <div class="scenario-cmd">
+                  <span class="lang-zh"><strong>啟用指令：</strong><code>se-gpg passkey register</code> 搭配 <code>se-gpg config --prefer-auth passkey</code></span>
+                  <span class="lang-en"><strong>Configure:</strong> <code>se-gpg passkey register</code> + <code>se-gpg config --prefer-auth passkey</code></span>
+                </div>
+              </div>
+            </div>
           </div>
-        </article>
 
-        <!-- Scenario 4 -->
-        <article class="scenario-card">
-          <div class="scenario-head">
-            <span class="scenario-num">04</span>
-            <span class="scenario-tag">2FA / Passkey</span>
+          <!-- Scenario 5 -->
+          <div class="primer-box-row">
+            <div class="scenario-item">
+              <svg class="scenario-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/></svg>
+              <div>
+                <div class="scenario-title-row">
+                  <h3>
+                    <span class="lang-zh">開源發版簽章與 Protected Branch 保護</span>
+                    <span class="lang-en">Open Source Release Tagging (<code>git tag -s</code>)</span>
+                  </h3>
+                  <span class="label">Releases</span>
+                </div>
+                <p class="scenario-body">
+                  <span class="lang-zh">搭配 GitHub 分支保護規則（Require signed commits）與簽章發版 tag（<code>git tag -s v1.0.0</code>），下游套件管理工具與 CI 驗證腳本不需安裝任何特殊工具，直接使用系統標準 <code>gpg --verify</code> 即可驗證簽章真偽。</span>
+                  <span class="lang-en">Pair with GitHub's "Require signed commits" branch protection and signed release tags (<code>git tag -s v1.0.0</code>). Downstream users and CI pipelines verify every release with standard <code>gpg --verify</code> and zero extra dependencies.</span>
+                </p>
+                <div class="scenario-cmd">
+                  <span class="lang-zh"><strong>發版驗證：</strong><code>git tag -s v1.0.0 -m "Release v1.0.0" &amp;&amp; git verify-tag v1.0.0</code></span>
+                  <span class="lang-en"><strong>Verify tags:</strong> <code>git tag -s v1.0.0 -m "Release v1.0.0" &amp;&amp; git verify-tag v1.0.0</code></span>
+                </div>
+              </div>
+            </div>
           </div>
-          <h3>
-            <span class="lang-zh">Passkey 生態整合（iCloud / 1Password / YubiKey）</span>
-            <span class="lang-en">Passkey Ecosystem Integration &amp; 2FA</span>
-          </h3>
-          <p class="lang-zh">
-            已經習慣用 YubiKey、1Password Passkey 或 iCloud Keychain Passkey 管理開發身份？<code>se-gpg</code> 內建標準 WebAuthn/FIDO2 驗證器：在嚴格 <code>touchid</code> 模式下可當成 <strong>Passkey + Touch ID 雙因子 2FA</strong>；或在 <code>hybrid</code> 模式下單獨以 Passkey 激活簽章視窗。
-          </p>
-          <p class="lang-en">
-            Already invested in iCloud Keychain, 1Password Passkeys, or YubiKey? <code>se-gpg</code> verifies real WebAuthn/FIDO2 ES256 assertions over ephemeral <code>localhost</code>: use strict <code>touchid</code> mode for <strong>Passkey + Touch ID 2FA</strong>, or <code>hybrid</code> mode for standalone Passkey activation.
-          </p>
-          <div class="scenario-rec">
-            <span class="lang-zh"><strong>啟用指令：</strong><code>se-gpg passkey register</code> + <code>se-gpg config --prefer-auth passkey</code></span>
-            <span class="lang-en"><strong>Enable:</strong> <code>se-gpg passkey register</code> + <code>se-gpg config --prefer-auth passkey</code></span>
+
+          <!-- Scenario 6 -->
+          <div class="primer-box-row">
+            <div class="scenario-item">
+              <svg class="scenario-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1h12.5c.966 0 1.75.784 1.75 1.75v9.5A1.75 1.75 0 0 1 14.25 14H8.061l-2.574 2.573A1.458 1.458 0 0 1 3 15.543V14H1.75A1.75 1.75 0 0 1 0 12.25v-9.5C0 1.784.784 1 1.75 1ZM1.5 2.75v9.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h6.5a.25.25 0 0 0 .25-.25v-9.5a.25.25 0 0 0-.25-.25H1.75a.25.25 0 0 0-.25.25Z"/></svg>
+              <div>
+                <div class="scenario-title-row">
+                  <h3>
+                    <span class="lang-zh">與既有 GPG 金鑰無痛共存與漸進導入</span>
+                    <span class="lang-en">Zero-Friction Coexistence with Legacy GPG Keys</span>
+                  </h3>
+                  <span class="label">Drop-in</span>
+                </div>
+                <p class="scenario-body">
+                  <span class="lang-zh"><code>se-gpg</code> 作為 <code>gpg.program</code> 時只攔截對應 Secure Enclave 金鑰的簽章請求；其餘 <code>--verify</code> 或指定既有 RSA / Ed25519 金鑰的專案會自動 <code>execv</code> 交還系統原本的 <code>gpg</code>，也能先用 <code>--local</code> 只在單一 repo 啟用。</span>
+                  <span class="lang-en">As Git's <code>gpg.program</code>, <code>se-gpg</code> handles only your Secure Enclave key; <code>--verify</code> and any legacy RSA/Ed25519 keys transparently delegate to system <code>gpg</code>. You can adopt it incrementally per repository before enabling it globally.</span>
+                </p>
+                <div class="scenario-cmd">
+                  <span class="lang-zh"><strong>單一專案試用：</strong>執行 <code>se-gpg setup-git --local</code> 即可僅套用於目前 repo。</span>
+                  <span class="lang-en"><strong>Per-repo rollout:</strong> Run <code>se-gpg setup-git --local</code> inside any single repository.</span>
+                </div>
+              </div>
+            </div>
           </div>
-        </article>
+        </div>
+      </section>
 
-        <!-- Scenario 5 -->
-        <article class="scenario-card">
-          <div class="scenario-head">
-            <span class="scenario-num">05</span>
-            <span class="scenario-tag">Releases</span>
+      <!-- Architecture & Passkey Mechanism -->
+      <section id="architecture" class="doc-section">
+        <h2>
+          <span class="lang-zh">架構與 Passkey 激活原理</span>
+          <span class="lang-en">Architecture &amp; Passkey Activation</span>
+        </h2>
+        <p>
+          <span class="lang-zh">CLI 與本機 agent 透過僅限同使用者的 Unix domain socket（<code>0600</code> + <code>getpeereid</code>）溝通；私鑰永不離開 Secure Enclave，已激活視窗硬性限制在 300 秒以內。</span>
+          <span class="lang-en">The CLI communicates with a per-user Unix socket agent (<code>0600</code> + <code>getpeereid</code> UID verification). Private key material never leaves the Secure Enclave and cached sessions expire strictly within 300 seconds.</span>
+        </p>
+
+        <div class="primer-box">
+          <div class="primer-box-header">
+            <strong><span class="lang-zh">簽章與超時激活資料流</span><span class="lang-en">Signing &amp; Timeout Re-activation Flow</span></strong>
+            <span class="label">Unix Socket IPC · CryptoKit</span>
           </div>
-          <h3>
-            <span class="lang-zh">開源專案發版與 Protected Branch 保護</span>
-            <span class="lang-en">Open Source Release Tagging (<code>git tag -s</code>)</span>
-          </h3>
-          <p class="lang-zh">
-            發佈正式版 tag（<code>git tag -s v1.0.0</code>）或推送受保護分支（Require signed commits）時，確保每一次發版都由本人硬體簽署，且所有下游套件管理工具與 CI 驗證腳本都能直接用標準 <code>gpg --verify</code> 驗簽，無需安裝任何額外外掛。
-          </p>
-          <p class="lang-en">
-            Protect release tags (<code>git tag -s v1.0.0</code>) and GitHub's "Require signed commits" branch rules with hardware-backed ECDSA P-256 signatures. Downstream consumers and CI pipelines verify them with standard <code>gpg --verify</code>—zero special plugins required.
-          </p>
-          <div class="scenario-rec">
-            <span class="lang-zh"><strong>驗證工具：</strong><code>git verify-tag v1.0.0</code> 與 GitHub 綠勾原生支援。</span>
-            <span class="lang-en"><strong>Verification:</strong> Works natively with <code>git verify-tag</code> and GitHub Verified badges.</span>
+          <div class="arch-body">
+            <svg class="arch-svg" viewBox="0 0 880 264" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="se-gpg architecture diagram">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-fg)" />
+                </marker>
+                <marker id="arrSub" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--fg-muted)" />
+                </marker>
+                <marker id="arrOk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success-fg)" />
+                </marker>
+              </defs>
+
+              <rect x="8" y="24" width="144" height="72" rx="6" fill="var(--bg-muted)" stroke="var(--border-default)" stroke-width="1.25" />
+              <text x="80" y="54" text-anchor="middle" fill="var(--fg-default)" font-family="ui-monospace, monospace" font-size="12.5" font-weight="600">git commit -S</text>
+              <text x="80" y="75" text-anchor="middle" fill="var(--fg-muted)" font-family="sans-serif" font-size="11">--status-fd=2 -bsau</text>
+
+              <line x1="152" y1="60" x2="202" y2="60" stroke="var(--accent-fg)" stroke-width="1.75" marker-end="url(#arr)" />
+
+              <rect x="208" y="24" width="158" height="72" rx="6" fill="var(--bg-muted)" stroke="var(--accent-muted)" stroke-width="1.5" />
+              <text x="287" y="54" text-anchor="middle" fill="var(--fg-default)" font-family="ui-monospace, monospace" font-size="12.5" font-weight="600">se-gpg CLI</text>
+              <text x="287" y="75" text-anchor="middle" fill="var(--fg-muted)" font-family="sans-serif" font-size="11">OpenPGP v4 encoder</text>
+
+              <line x1="287" y1="96" x2="287" y2="174" stroke="var(--fg-muted)" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrSub)" />
+              <text x="296" y="140" fill="var(--fg-muted)" font-family="ui-monospace, monospace" font-size="10.5">--verify / other keys</text>
+
+              <rect x="208" y="180" width="158" height="62" rx="6" fill="var(--bg-default)" stroke="var(--border-default)" stroke-width="1.25" />
+              <text x="287" y="207" text-anchor="middle" fill="var(--fg-default)" font-family="ui-monospace, monospace" font-size="12" font-weight="600">system gpg</text>
+              <text x="287" y="226" text-anchor="middle" fill="var(--fg-muted)" font-family="sans-serif" font-size="10.5">transparent execv</text>
+
+              <line x1="366" y1="60" x2="430" y2="60" stroke="var(--accent-fg)" stroke-width="1.75" marker-end="url(#arr)" />
+              <text x="398" y="51" text-anchor="middle" fill="var(--fg-muted)" font-family="ui-monospace, monospace" font-size="10">0600 sock</text>
+
+              <rect x="436" y="18" width="204" height="84" rx="6" fill="var(--bg-muted)" stroke="var(--accent-muted)" stroke-width="1.5" />
+              <text x="538" y="45" text-anchor="middle" fill="var(--fg-default)" font-family="ui-monospace, monospace" font-size="12.5" font-weight="600">se-gpg agent</text>
+              <text x="538" y="66" text-anchor="middle" fill="var(--accent-fg)" font-family="ui-monospace, monospace" font-size="11" font-weight="600">TTL &lt;= 300s (5 min)</text>
+              <text x="538" y="85" text-anchor="middle" fill="var(--fg-muted)" font-family="sans-serif" font-size="10.5">UID check · LAContext cache</text>
+
+              <line x1="538" y1="102" x2="538" y2="174" stroke="var(--accent-fg)" stroke-width="1.5" marker-end="url(#arr)" />
+              <text x="547" y="140" fill="var(--attention-fg)" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600">if locked / expired</text>
+
+              <rect x="436" y="180" width="204" height="62" rx="6" fill="var(--attention-subtle)" stroke="var(--attention-muted)" stroke-width="1.25" />
+              <text x="538" y="207" text-anchor="middle" fill="var(--fg-default)" font-family="sans-serif" font-size="12" font-weight="600">Touch ID / WebAuthn Passkey</text>
+              <text x="538" y="226" text-anchor="middle" fill="var(--fg-muted)" font-family="sans-serif" font-size="10.5">auto-returns focus to terminal</text>
+
+              <line x1="640" y1="60" x2="690" y2="60" stroke="var(--accent-fg)" stroke-width="1.75" marker-end="url(#arr)" />
+
+              <rect x="696" y="18" width="176" height="84" rx="6" fill="var(--accent-subtle)" stroke="var(--accent-muted)" stroke-width="1.5" />
+              <text x="784" y="45" text-anchor="middle" fill="var(--fg-default)" font-family="sans-serif" font-size="12.5" font-weight="600">Apple Secure Enclave</text>
+              <text x="784" y="66" text-anchor="middle" fill="var(--accent-fg)" font-family="ui-monospace, monospace" font-size="11" font-weight="600">Non-exportable P-256</text>
+              <text x="784" y="85" text-anchor="middle" fill="var(--fg-muted)" font-family="sans-serif" font-size="10.5">Hardware UID sealed</text>
+
+              <line x1="784" y1="102" x2="784" y2="174" stroke="var(--success-fg)" stroke-width="1.75" marker-end="url(#arrOk)" />
+
+              <rect x="696" y="180" width="176" height="62" rx="6" fill="var(--success-subtle)" stroke="var(--success-muted)" stroke-width="1.25" />
+              <text x="784" y="207" text-anchor="middle" fill="var(--success-fg)" font-family="sans-serif" font-size="12.5" font-weight="600">GitHub Verified</text>
+              <text x="784" y="226" text-anchor="middle" fill="var(--fg-muted)" font-family="ui-monospace, monospace" font-size="10.5">gpg --verify: Good</text>
+            </svg>
           </div>
-        </article>
+        </div>
 
-        <!-- Scenario 6 -->
-        <article class="scenario-card">
-          <div class="scenario-head">
-            <span class="scenario-num">06</span>
-            <span class="scenario-tag">Coexistence</span>
+        <details class="primer-details">
+          <summary>
+            <svg class="chevron" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/></svg>
+            <span class="lang-zh">為什麼 Passkey 驗證需要開啟一次性 localhost 網頁？完成後如何自動關閉並切回終端？</span>
+            <span class="lang-en">Why does Passkey verification open an ephemeral localhost tab, and how does auto-close work?</span>
+          </summary>
+          <div class="primer-details-body">
+            <p class="lang-zh">
+              在 macOS 上，原生的 <code>ASAuthorizationPlatformPublicKeyCredentialProvider</code> API 要求程式必須是簽章過的 <code>.app</code> bundle、具備付費 Apple Developer Team ID 與 <code>webcredentials:</code> Associated Domains 網域驗證。為了讓開源 CLI <strong>免付費憑證、零安裝</strong>且同時支援 iCloud Keychain、1Password、Touch ID WebAuthn 與 YubiKey，<code>se-gpg</code> 採用 W3C Secure Context 標準，起一個僅活幾秒的 <code>http://localhost:&lt;port&gt;</code> 頁面完成驗證。
+            </p>
+            <p class="lang-en">
+              On macOS, native <code>ASAuthorizationPlatformPublicKeyCredentialProvider</code> requires a signed <code>.app</code> bundle, a paid Apple Developer Team ID, and an Associated Domains <code>webcredentials</code> server file. Opening an ephemeral <code>http://localhost:&lt;port&gt;</code> page (a W3C Secure Context) works out of the box with zero developer certificates across iCloud Keychain, 1Password, Touch ID WebAuthn, and YubiKey.
+            </p>
+            <p class="lang-zh">
+              <strong>自動關閉與切回終端：</strong>驗證通過後頁面會自動呼叫 <code>window.close()</code>，同時 <code>se-gpg</code> 會自動把焦點切回原本的終端視窗（零權限彈窗）。若你的瀏覽器阻擋腳本關分頁，可在 shell 設定 <code>export SE_GPG_AUTO_CLOSE_TAB=1</code> 啟用自動關閉該分頁；若想完全不開瀏覽器，使用預設 <code>--prefer-auth touchid</code> 會直接跳原生 macOS Touch ID 彈窗。
+            </p>
+            <p class="lang-en">
+              <strong>Auto-close &amp; focus return:</strong> Upon verification, the page calls <code>window.close()</code> and <code>se-gpg</code> immediately restores focus to your previous terminal window (zero permission prompts). If your browser blocks script tab closure, opt in to <code>export SE_GPG_AUTO_CLOSE_TAB=1</code>. For zero browser windows, use <code>--prefer-auth touchid</code> for the native macOS biometric prompt.
+            </p>
           </div>
-          <h3>
-            <span class="lang-zh">與既有 GPG 金鑰與驗證流程無痛共存</span>
-            <span class="lang-en">Drop-In Coexistence with Legacy GPG Keys</span>
-          </h3>
-          <p class="lang-zh">
-            若你同時維護多個客戶專案，部分 repo 仍需使用既有的 RSA / Ed25519 GPG 金鑰，<code>se-gpg</code> 會檢查 <code>-u &lt;KEYID&gt;</code>：屬於 Secure Enclave 金鑰就走硬體簽章，非本工具金鑰或 <code>--verify</code> 指令則直接透明交給系統原生 <code>gpg</code>。
-          </p>
-          <p class="lang-en">
-            Still using legacy RSA/Ed25519 GPG keys on specific client repos? <code>se-gpg</code> inspects <code>-u &lt;KEYID&gt;</code>: requests for your Secure Enclave key go to the local hardware agent, while other keys and all <code>--verify</code> calls transparently exec your system <code>gpg</code>.
-          </p>
-          <div class="scenario-rec">
-            <span class="lang-zh"><strong>零破壞遷移：</strong>可先在單一 repo 執行 <code>se-gpg setup-git --local</code> 試用。</span>
-            <span class="lang-en"><strong>Safe rollout:</strong> Try per-repo first with <code>se-gpg setup-git --local</code>.</span>
-          </div>
-        </article>
-      </div>
-    </section>
+        </details>
+      </section>
 
-    <!-- Architecture -->
-    <section id="architecture" class="doc-section">
-      <div class="section-kicker">ARCHITECTURE</div>
-      <h2>
-        <span class="lang-zh">端對端簽章與超時激活架構</span>
-        <span class="lang-en">End-to-End Signing &amp; Timeout Activation Flow</span>
-      </h2>
-      <p class="section-intro">
-        <span class="lang-zh">私鑰從未接觸磁碟明文或一般記憶體；本機 agent 僅在 300 秒內暫存已驗證的 <code>LAContext</code>，到期立即 <code>invalidate()</code>。</span>
-        <span class="lang-en">Plaintext private keys never touch disk or host RAM. The local per-user agent caches only the authenticated <code>LAContext</code> for at most 300 seconds and invalidates it immediately upon expiry.</span>
-      </p>
+      <!-- Security Modes & Comparison -->
+      <section id="modes" class="doc-section">
+        <h2>
+          <span class="lang-zh">安全模式與方案比較</span>
+          <span class="lang-en">Security Modes &amp; Comparison</span>
+        </h2>
+        <p>
+          <span class="lang-zh">兩種模式都把私鑰鎖在 Apple Secure Enclave 晶片中不可匯出，可依日常工作環境選擇嚴格 2FA 或單步 Passkey 激活。</span>
+          <span class="lang-en">Both modes keep private keys non-exportable inside Apple Secure Enclave; pick strict hardware 2FA or single-step Passkey unlock.</span>
+        </p>
 
-      <div class="arch-card">
-        <svg class="arch-svg" viewBox="0 0 920 290" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="se-gpg architecture diagram">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
-            </marker>
-            <marker id="arrowMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" />
-            </marker>
-          </defs>
-
-          <!-- Box 1: git -->
-          <rect x="16" y="34" width="150" height="74" rx="10" fill="var(--surface-2)" stroke="var(--border)" stroke-width="1.5" />
-          <text x="91" y="64" text-anchor="middle" fill="var(--text)" font-family="ui-monospace, monospace" font-size="13" font-weight="700">git commit -S</text>
-          <text x="91" y="86" text-anchor="middle" fill="var(--muted)" font-family="sans-serif" font-size="11">--status-fd=2 -bsau</text>
-
-          <!-- Arrow 1 -> 2 -->
-          <line x1="166" y1="71" x2="218" y2="71" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow)" />
-
-          <!-- Box 2: se-gpg CLI -->
-          <rect x="224" y="34" width="166" height="74" rx="10" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.5" />
-          <text x="307" y="64" text-anchor="middle" fill="var(--text)" font-family="ui-monospace, monospace" font-size="13" font-weight="700">se-gpg CLI</text>
-          <text x="307" y="86" text-anchor="middle" fill="var(--muted)" font-family="sans-serif" font-size="11">OpenPGP v4 P-256</text>
-
-          <!-- Branch down to real gpg -->
-          <line x1="307" y1="108" x2="307" y2="188" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrowMuted)" />
-          <text x="317" y="152" fill="var(--muted)" font-family="ui-monospace, monospace" font-size="10.5">--verify / other keys</text>
-          <rect x="224" y="194" width="166" height="64" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
-          <text x="307" y="222" text-anchor="middle" fill="var(--text)" font-family="ui-monospace, monospace" font-size="12" font-weight="700">system gpg</text>
-          <text x="307" y="242" text-anchor="middle" fill="var(--muted)" font-family="sans-serif" font-size="10.5">transparent execv</text>
-
-          <!-- Arrow 2 -> 3 -->
-          <line x1="390" y1="71" x2="452" y2="71" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow)" />
-          <text x="421" y="61" text-anchor="middle" fill="var(--muted)" font-family="ui-monospace, monospace" font-size="10">0600 sock</text>
-
-          <!-- Box 3: se-gpg agent -->
-          <rect x="458" y="24" width="210" height="94" rx="10" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.5" />
-          <text x="563" y="54" text-anchor="middle" fill="var(--text)" font-family="ui-monospace, monospace" font-size="13" font-weight="700">se-gpg agent</text>
-          <text x="563" y="76" text-anchor="middle" fill="var(--accent)" font-family="ui-monospace, monospace" font-size="11" font-weight="600">TTL &lt;= 300s (5 min)</text>
-          <text x="563" y="96" text-anchor="middle" fill="var(--muted)" font-family="sans-serif" font-size="10.5">UID peer check · LAContext</text>
-
-          <!-- Branch down from agent to Auth -->
-          <line x1="563" y1="118" x2="563" y2="188" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arrow)" />
-          <text x="573" y="154" fill="var(--warn)" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600">if locked / expired</text>
-
-          <rect x="458" y="194" width="210" height="64" rx="10" fill="var(--surface)" stroke="var(--warn)" stroke-width="1.5" />
-          <text x="563" y="221" text-anchor="middle" fill="var(--text)" font-family="sans-serif" font-size="12" font-weight="700">Touch ID / WebAuthn Passkey</text>
-          <text x="563" y="241" text-anchor="middle" fill="var(--muted)" font-family="sans-serif" font-size="10.5">LAContext + CBOR/ES256 verifier</text>
-
-          <!-- Arrow 3 -> 4 -->
-          <line x1="668" y1="71" x2="722" y2="71" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow)" />
-
-          <!-- Box 4: Apple Secure Enclave -->
-          <rect x="728" y="24" width="176" height="94" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" />
-          <text x="816" y="54" text-anchor="middle" fill="var(--text)" font-family="sans-serif" font-size="13" font-weight="700">Apple Secure Enclave</text>
-          <text x="816" y="76" text-anchor="middle" fill="var(--accent)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">Non-exportable P-256</text>
-          <text x="816" y="96" text-anchor="middle" fill="var(--muted)" font-family="sans-serif" font-size="10.5">Hardware UID sealed</text>
-
-          <!-- Arrow 4 -> Verified -->
-          <line x1="816" y1="118" x2="816" y2="188" stroke="var(--verified)" stroke-width="2" marker-end="url(#arrow)" />
-          <rect x="728" y="194" width="176" height="64" rx="10" fill="var(--verified-bg)" stroke="var(--verified)" stroke-width="1.5" />
-          <text x="816" y="222" text-anchor="middle" fill="var(--verified)" font-family="sans-serif" font-size="13" font-weight="700">GitHub Verified</text>
-          <text x="816" y="242" text-anchor="middle" fill="var(--muted)" font-family="ui-monospace, monospace" font-size="10.5">gpg --verify OK</text>
-        </svg>
-      </div>
-    </section>
-
-    <!-- Security Modes & Comparison -->
-    <section id="modes" class="doc-section">
-      <div class="section-kicker">SECURITY MODEL</div>
-      <h2>
-        <span class="lang-zh">安全模式選擇與方案比較</span>
-        <span class="lang-en">Authentication Modes &amp; Comparison</span>
-      </h2>
-      <p class="section-intro">
-        <span class="lang-zh">兩種模式皆將私鑰永久鎖在 Apple Secure Enclave 內（無法匯出），差異在於硬體層 ACL 與 Passkey 的搭配方式。</span>
-        <span class="lang-en">Both modes keep the private key non-exportable inside Apple Secure Enclave; choose between hardware-enforced 2FA or single-step Passkey unlock.</span>
-      </p>
-
-      <div class="mode-grid">
-        <div class="mode-card">
-          <h3>
+        <div class="underline-nav" role="tablist" aria-label="Authentication modes">
+          <button type="button" role="tab" id="tab-touchid" aria-controls="panel-touchid" aria-selected="true" tabindex="0">
             <code>--auth-mode touchid</code>
-            <span class="pill pill-accent"><span class="lang-zh">預設 · 最嚴格</span><span class="lang-en">Default · Strict</span></span>
-          </h3>
-          <ul>
-            <li>
-              <span class="lang-zh">Secure Enclave 金鑰內建硬體 <code>[.privateKeyUsage, .userPresence]</code> ACL。</span>
-              <span class="lang-en">Secure Enclave key enforces hardware <code>[.privateKeyUsage, .userPresence]</code> ACL.</span>
-            </li>
-            <li>
-              <span class="lang-zh">即使本機 daemon 遭攻擊，沒有經過 Apple ACM 核發的有效 <code>LAContext</code>，安全晶片仍拒絕簽章。</span>
-              <span class="lang-en">Even a compromised local daemon cannot sign without an ACM-verified <code>LAContext</code>.</span>
-            </li>
-            <li>
-              <span class="lang-zh">設為 <code>--prefer-auth passkey</code> 時執行 <strong>2FA：先驗 Passkey，再按 Touch ID</strong>。</span>
-              <span class="lang-en">With <code>--prefer-auth passkey</code>, enforces <strong>2FA: WebAuthn Passkey + Touch ID</strong>.</span>
-            </li>
-          </ul>
-        </div>
-
-        <div class="mode-card">
-          <h3>
+            <span class="label label-accent"><span class="lang-zh">預設</span><span class="lang-en">Default</span></span>
+          </button>
+          <button type="button" role="tab" id="tab-hybrid" aria-controls="panel-hybrid" aria-selected="false" tabindex="-1">
             <code>--auth-mode hybrid</code>
-            <span class="pill"><span class="lang-zh">Passkey 單次激活</span><span class="lang-en">Standalone Passkey</span></span>
-          </h3>
-          <ul>
-            <li>
-              <span class="lang-zh">私鑰同樣產生並鎖定在 Apple Secure Enclave（<code>[.privateKeyUsage]</code>），永不落地。</span>
-              <span class="lang-en">Private key remains hardware-bound and non-exportable inside Secure Enclave (<code>[.privateKeyUsage]</code>).</span>
-            </li>
-            <li>
-              <span class="lang-zh">超時後可<strong>單獨用 WebAuthn / FIDO2 Passkey</strong>（或單獨用 Touch ID）一次激活 ≤ 5 分鐘視窗，不必再按第二次 Touch ID。</span>
-              <span class="lang-en">Re-activate each ≤ 5m window with <strong>either</strong> a standalone WebAuthn Passkey <strong>or</strong> Touch ID—one step only.</span>
-            </li>
-            <li>
-              <span class="lang-zh">適合外接螢幕闔蓋使用 MacBook（Clamshell mode）搭配 YubiKey / 1Password / iPhone Passkey 的開發者。</span>
-              <span class="lang-en">Ideal for clamshell MacBook setups using YubiKey, 1Password, or cross-device Passkeys.</span>
-            </li>
-          </ul>
+            <span class="label"><span class="lang-zh">Passkey 單次激活</span><span class="lang-en">Standalone Passkey</span></span>
+          </button>
         </div>
-      </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th><span class="lang-zh">方案</span><span class="lang-en">Approach</span></th>
-              <th><span class="lang-zh">私鑰存 Secure Enclave</span><span class="lang-en">Key in Secure Enclave</span></th>
-              <th><span class="lang-zh">標準 OpenPGP (GPG)</span><span class="lang-en">Standard OpenPGP</span></th>
-              <th><span class="lang-zh">自動簽章視窗（≤5m）</span><span class="lang-en">Auto-Sign Window (≤5m)</span></th>
-              <th><span class="lang-zh">Passkey / WebAuthn</span><span class="lang-en">Passkey / WebAuthn</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong><code>se-gpg</code></strong></td>
-              <td class="yes"><span class="lang-zh">是（NIST P-256）</span><span class="lang-en">Yes (NIST P-256)</span></td>
-              <td class="yes"><span class="lang-zh">是（RFC 4880 / 6637）</span><span class="lang-en">Yes (RFC 4880 / 6637)</span></td>
-              <td class="yes"><span class="lang-zh">是（硬性上限 300s）</span><span class="lang-en">Yes (300s hard cap)</span></td>
-              <td class="yes"><span class="lang-zh">是（內建 ES256 驗證）</span><span class="lang-en">Yes (built-in ES256)</span></td>
-            </tr>
-            <tr>
-              <td><code>gpg</code> + <code>pinentry-mac</code></td>
-              <td class="no"><span class="lang-zh">否（加密檔存本機）</span><span class="lang-en">No (file on disk)</span></td>
-              <td class="yes"><span class="lang-zh">是</span><span class="lang-en">Yes</span></td>
-              <td class="yes"><code>gpg-agent</code></td>
-              <td class="no"><span class="lang-zh">否</span><span class="lang-en">No</span></td>
-            </tr>
-            <tr>
-              <td>SSH Signing (<code>Secretive</code>)</td>
-              <td class="yes"><span class="lang-zh">是（NIST P-256）</span><span class="lang-en">Yes (NIST P-256)</span></td>
-              <td class="no"><span class="lang-zh">否（僅 SSH）</span><span class="lang-en">No (SSH only)</span></td>
-              <td class="no"><span class="lang-zh">否（每次或永不）</span><span class="lang-en">No (always or never)</span></td>
-              <td class="no"><span class="lang-zh">否</span><span class="lang-en">No</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+        <div id="panel-touchid" class="primer-box mode-panel" role="tabpanel" aria-labelledby="tab-touchid">
+          <div class="primer-box-row">
+            <ul>
+              <li>
+                <span class="lang-zh">Secure Enclave 金鑰內嵌硬體 <code>[.privateKeyUsage, .userPresence]</code> ACL，由 Apple 安全晶片層強制驗證。</span>
+                <span class="lang-en">Secure Enclave key carries hardware-enforced <code>[.privateKeyUsage, .userPresence]</code> ACL verified by Apple Credential Manager.</span>
+              </li>
+              <li>
+                <span class="lang-zh">即使本機 agent 程序遭竄改，沒有經由 Touch ID / Apple Watch / 系統密碼核發的有效 <code>LAContext</code>，晶片仍拒絕簽章。</span>
+                <span class="lang-en">Even a compromised local daemon cannot sign without an ACM-verified <code>LAContext</code>.</span>
+              </li>
+              <li>
+                <span class="lang-zh">搭配 <code>--prefer-auth passkey</code> 時執行 <strong>2FA 雙因子激活（先驗證 WebAuthn Passkey，再按一次 Touch ID）</strong>，激活後 5 分鐘內免重複驗證。</span>
+                <span class="lang-en">With <code>--prefer-auth passkey</code>, enforces <strong>2FA (WebAuthn Passkey + Touch ID)</strong> once per ≤5-minute window.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
 
-    <!-- Quick Start -->
-    <section id="quickstart" class="doc-section">
-      <div class="section-kicker">QUICK START</div>
-      <h2>
-        <span class="lang-zh">快速安裝與啟用</span>
-        <span class="lang-en">Build, Initialize &amp; Sign</span>
-      </h2>
-      <p class="section-intro">
-        <span class="lang-zh">適用 macOS 13+（Apple Silicon 或具 T2 晶片之 Mac），僅需系統內建 Swift Toolchain，無需付費 Apple Developer 憑證。</span>
-        <span class="lang-en">Requires macOS 13+ with Apple Secure Enclave and Xcode Command Line Tools (Swift 5.10+). No Apple Developer certificate needed.</span>
-      </p>
+        <div id="panel-hybrid" class="primer-box mode-panel" role="tabpanel" aria-labelledby="tab-hybrid" hidden>
+          <div class="primer-box-row">
+            <ul>
+              <li>
+                <span class="lang-zh">私鑰同樣在 Apple Secure Enclave 產生並以硬體 UID 封裝（<code>[.privateKeyUsage]</code>），永不匯出。</span>
+                <span class="lang-en">Private key is still hardware-bound and non-exportable inside Apple Secure Enclave (<code>[.privateKeyUsage]</code>).</span>
+              </li>
+              <li>
+                <span class="lang-zh">超時後可<strong>單獨以 WebAuthn / FIDO2 Passkey</strong>（或單獨以 Touch ID）一次完成激活，不需再按第二次 Touch ID。</span>
+                <span class="lang-en">Re-activate each ≤5-minute window in a single step with <strong>either</strong> WebAuthn/FIDO2 Passkey <strong>or</strong> Touch ID.</span>
+              </li>
+              <li>
+                <span class="lang-zh">特別適合外接螢幕闔蓋使用 MacBook（Clamshell mode），搭配 YubiKey、1Password 或手機 Passkey 開發。</span>
+                <span class="lang-en">Ideal for clamshell MacBook workstations using YubiKey, 1Password, or cross-device Passkeys.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
 
-      <div class="step-list">
-        <div class="step-item">
-          <div class="step-title">
-            <span class="step-badge">1</span>
-            <span class="lang-zh">編譯並安裝至 <code>~/.local/bin/se-gpg</code></span>
-            <span class="lang-en">Build &amp; install to <code>~/.local/bin/se-gpg</code></span>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><span class="lang-zh">方案</span><span class="lang-en">Approach</span></th>
+                <th><span class="lang-zh">私鑰存 Secure Enclave</span><span class="lang-en">Secure Enclave Key</span></th>
+                <th><span class="lang-zh">標準 OpenPGP (GPG)</span><span class="lang-en">Standard OpenPGP</span></th>
+                <th><span class="lang-zh">自動簽章視窗（≤5m）</span><span class="lang-en">Auto-Sign Window</span></th>
+                <th><span class="lang-zh">Passkey / WebAuthn</span><span class="lang-en">Passkey Activation</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong><code>se-gpg</code></strong></td>
+                <td class="status-yes"><span class="lang-zh">是（NIST P-256）</span><span class="lang-en">Yes (NIST P-256)</span></td>
+                <td class="status-yes"><span class="lang-zh">是（RFC 4880 / 6637）</span><span class="lang-en">Yes (RFC 4880 / 6637)</span></td>
+                <td class="status-yes"><span class="lang-zh">是（上限 300s）</span><span class="lang-en">Yes (300s cap)</span></td>
+                <td class="status-yes"><span class="lang-zh">是（內建 ES256）</span><span class="lang-en">Yes (built-in ES256)</span></td>
+              </tr>
+              <tr>
+                <td><code>gpg</code> + <code>pinentry-mac</code></td>
+                <td class="status-no"><span class="lang-zh">否（檔案存磁碟）</span><span class="lang-en">No (file on disk)</span></td>
+                <td class="status-yes"><span class="lang-zh">是</span><span class="lang-en">Yes</span></td>
+                <td class="status-yes"><code>gpg-agent</code></td>
+                <td class="status-no"><span class="lang-zh">否</span><span class="lang-en">No</span></td>
+              </tr>
+              <tr>
+                <td>SSH Signing (<code>Secretive</code>)</td>
+                <td class="status-yes"><span class="lang-zh">是（NIST P-256）</span><span class="lang-en">Yes (NIST P-256)</span></td>
+                <td class="status-no"><span class="lang-zh">否（僅 SSH）</span><span class="lang-en">No (SSH only)</span></td>
+                <td class="status-no"><span class="lang-zh">否（每次或永不）</span><span class="lang-en">No (always or never)</span></td>
+                <td class="status-no"><span class="lang-zh">否</span><span class="lang-en">No</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Quick Start -->
+      <section id="quickstart" class="doc-section">
+        <h2>
+          <span class="lang-zh">快速開始</span>
+          <span class="lang-en">Quick Start</span>
+        </h2>
+        <p>
+          <span class="lang-zh">需要 macOS 13+（Apple Silicon 或具 T2 晶片之 Mac）與 Xcode Command Line Tools，免付費 Apple Developer 憑證。</span>
+          <span class="lang-en">Requires macOS 13+ with Apple Secure Enclave and Xcode Command Line Tools (Swift 5.10+). No Apple Developer certificate required.</span>
+        </p>
+
+        <div class="step-block">
+          <div class="step-heading">
+            <span class="lang-zh">1. 編譯並安裝至 <code>~/.local/bin/se-gpg</code></span>
+            <span class="lang-en">1. Build &amp; install to <code>~/.local/bin/se-gpg</code></span>
           </div>
           <div class="copyable">
             <span class="copy">
@@ -439,25 +522,24 @@
 cd secure-enclave-gpg
 swift build -c release
 mkdir -p ~/.local/bin
-cp .build/release/se-gpg ~/.local/bin/se-gpg</code></pre>
+install -m 755 .build/release/se-gpg ~/.local/bin/se-gpg</code></pre>
           </div>
         </div>
 
-        <div class="step-item">
-          <div class="step-title">
-            <span class="step-badge">2</span>
-            <span class="lang-zh">產生 Secure Enclave GPG 金鑰並自動設定 Git</span>
-            <span class="lang-en">Generate Secure Enclave GPG key &amp; configure Git</span>
+        <div class="step-block">
+          <div class="step-heading">
+            <span class="lang-zh">2. 產生 Secure Enclave GPG 金鑰並自動設定 Git</span>
+            <span class="lang-en">2. Initialize Secure Enclave GPG key &amp; configure Git</span>
           </div>
           <div class="copyable">
             <span class="copy">
-              <button type="button" class="copy-button" command="--copy" commandfor="code-init" aria-label="Copy initialization commands">
+              <button type="button" class="copy-button" command="--copy" commandfor="code-init" aria-label="Copy init commands">
                 <svg class="icon-copy" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 16h-7.5A1.75 1.75 0 0 1 5 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>
                 <svg class="icon-check" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
               </button>
               <span class="tip" role="status"></span>
             </span>
-            <pre tabindex="0"><code id="code-init"># Strict hardware .userPresence mode (5-minute window)
+            <pre tabindex="0"><code id="code-init"># Strict hardware .userPresence mode (default 300s = 5 min)
 se-gpg init --setup-git
 
 # Or hybrid mode (standalone Passkey OR Touch ID unlock)
@@ -465,15 +547,14 @@ se-gpg init --auth-mode hybrid --setup-git</code></pre>
           </div>
         </div>
 
-        <div class="step-item">
-          <div class="step-title">
-            <span class="step-badge">3</span>
-            <span class="lang-zh">上傳公鑰到 GitHub 並註冊 Passkey</span>
-            <span class="lang-en">Upload public key to GitHub &amp; register Passkey</span>
+        <div class="step-block">
+          <div class="step-heading">
+            <span class="lang-zh">3. 上傳公鑰至 GitHub 並註冊 Passkey</span>
+            <span class="lang-en">3. Upload public key to GitHub &amp; register Passkey</span>
           </div>
           <div class="copyable">
             <span class="copy">
-              <button type="button" class="copy-button" command="--copy" commandfor="code-gh" aria-label="Copy GitHub and Passkey setup commands">
+              <button type="button" class="copy-button" command="--copy" commandfor="code-gh" aria-label="Copy GitHub and Passkey commands">
                 <svg class="icon-copy" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 16h-7.5A1.75 1.75 0 0 1 5 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>
                 <svg class="icon-check" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
               </button>
@@ -487,11 +568,10 @@ se-gpg config --prefer-auth passkey</code></pre>
           </div>
         </div>
 
-        <div class="step-item">
-          <div class="step-title">
-            <span class="step-badge">4</span>
-            <span class="lang-zh">日常簽章、狀態檢查與手動上鎖</span>
-            <span class="lang-en">Daily signing, status &amp; instant lock</span>
+        <div class="step-block">
+          <div class="step-heading">
+            <span class="lang-zh">4. 簽章、驗證與即時控制</span>
+            <span class="lang-en">4. Sign, verify &amp; manage session</span>
           </div>
           <div class="copyable">
             <span class="copy">
@@ -507,17 +587,69 @@ se-gpg status
 se-gpg lock</code></pre>
           </div>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
 
-  <footer class="site-footer">
+      <!-- CLI Reference -->
+      <section id="cli" class="doc-section">
+        <h2>
+          <span class="lang-zh">CLI 指令參考</span>
+          <span class="lang-en">CLI Reference</span>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><span class="lang-zh">指令</span><span class="lang-en">Command</span></th>
+                <th><span class="lang-zh">用途</span><span class="lang-en">Purpose</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>se-gpg init [options]</code></td>
+                <td><span class="lang-zh">產生 Secure Enclave P-256 金鑰與 OpenPGP 公鑰，可指定 <code>--auth-mode</code>、<code>--ttl</code>、<code>--setup-git</code></span><span class="lang-en">Generate Secure Enclave P-256 key &amp; OpenPGP certificate (<code>--auth-mode</code>, <code>--ttl</code>, <code>--setup-git</code>)</span></td>
+              </tr>
+              <tr>
+                <td><code>se-gpg status</code></td>
+                <td><span class="lang-zh">檢視 agent 狀態、解鎖剩餘秒數、驗證模式、Passkey 與指紋</span><span class="lang-en">Show agent status, remaining unlock seconds, auth mode, Passkey, and fingerprint</span></td>
+              </tr>
+              <tr>
+                <td><code>se-gpg unlock [--touchid|--passkey]</code></td>
+                <td><span class="lang-zh">手動激活簽章視窗（最長 300 秒）</span><span class="lang-en">Manually activate the signing session (max 300s)</span></td>
+              </tr>
+              <tr>
+                <td><code>se-gpg lock</code></td>
+                <td><span class="lang-zh">立即上鎖並失效目前 <code>LAContext</code></span><span class="lang-en">Immediately lock and invalidate the active <code>LAContext</code></span></td>
+              </tr>
+              <tr>
+                <td><code>se-gpg passkey register|auth|remove</code></td>
+                <td><span class="lang-zh">註冊、測試或移除 WebAuthn / FIDO2 Passkey</span><span class="lang-en">Register, verify, or remove a WebAuthn / FIDO2 Passkey</span></td>
+              </tr>
+              <tr>
+                <td><code>se-gpg config [--ttl 1..300] [--prefer-auth]</code></td>
+                <td><span class="lang-zh">更新 TTL 上限（≤ 300s）與預設超時激活方式</span><span class="lang-en">Update TTL cap (≤ 300s) and default timeout activation method</span></td>
+              </tr>
+              <tr>
+                <td><code>se-gpg export-public</code></td>
+                <td><span class="lang-zh">輸出 ASCII-armored OpenPGP 公鑰供上傳 GitHub</span><span class="lang-en">Print ASCII-armored OpenPGP public key for GitHub</span></td>
+              </tr>
+              <tr>
+                <td><code>se-gpg setup-git [--global|--local]</code></td>
+                <td><span class="lang-zh">寫入 <code>gpg.format</code>、<code>gpg.program</code>、<code>user.signingkey</code>、<code>commit.gpgsign</code></span><span class="lang-en">Configure <code>gpg.format</code>, <code>gpg.program</code>, <code>user.signingkey</code>, <code>commit.gpgsign</code></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="primer-footer">
     <div>
       <strong>secure-enclave-gpg</strong> · OpenPGP v4 (ECDSA NIST P-256) on Apple Secure Enclave
     </div>
-    <div>
-      <a href="https://github.com/yongjhih/secure-enclave-gpg" target="_blank" rel="noopener">GitHub</a> ·
-      <a href="https://github.com/yongjhih/secure-enclave-gpg/blob/main/README.md" target="_blank" rel="noopener">README (EN)</a> ·
+    <div class="primer-footer-links">
+      <a href="https://github.com/yongjhih/secure-enclave-gpg" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/yongjhih/secure-enclave-gpg/blob/main/README.md" target="_blank" rel="noopener">README (EN)</a>
       <a href="https://github.com/yongjhih/secure-enclave-gpg/blob/main/README.zh-TW.md" target="_blank" rel="noopener">README (繁體中文)</a>
     </div>
   </footer>
