@@ -48,12 +48,20 @@ rm -f coverage/lcov.raw.info
 
 echo "[3/3] Generating covpages static report at docs/covpages/..."
 LOCAL_COVPAGES="/Users/yongjhih/works/covpages/bin/covpages.js"
-if [ -n "${COVPAGES_BIN:-}" ]; then
+if [ -n "${COVPAGES_SCRIPT:-}" ] && [ -f "$COVPAGES_SCRIPT" ]; then
+  COVPAGES_CMD=(node "$COVPAGES_SCRIPT")
+elif [ -n "${COVPAGES_BIN:-}" ]; then
   COVPAGES_CMD=("$COVPAGES_BIN")
 elif [ -f "$LOCAL_COVPAGES" ]; then
   COVPAGES_CMD=(node "$LOCAL_COVPAGES")
 else
-  COVPAGES_CMD=(npx -y covpages)
+  COVPAGES_TMP="${TMPDIR:-/tmp}/covpages-cli"
+  if [ ! -f "$COVPAGES_TMP/dist/index.js" ]; then
+    rm -rf "$COVPAGES_TMP"
+    git clone --depth 1 https://github.com/yongjhih/covpages.git "$COVPAGES_TMP"
+    (cd "$COVPAGES_TMP" && npm ci --no-audit --no-fund && npm run build)
+  fi
+  COVPAGES_CMD=(node "$COVPAGES_TMP/bin/covpages.js")
 fi
 
 "${COVPAGES_CMD[@]}" generate \

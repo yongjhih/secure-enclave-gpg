@@ -174,9 +174,10 @@ case "$CMD" in
       " -- "$@"
     ;;
   covpages)
+    COVPAGES_IMAGE="${COVPAGES_IMAGE:-ghcr.io/yongjhih/covpages:latest}"
     exec "$CONTAINER_RUNTIME" run --rm "${TTY_FLAGS[@]}" "${USER_FLAGS[@]}" \
       -v "$PWD:/workspace" -w /workspace \
-      --entrypoint npx "$SE_GPG_IMAGE" -y covpages "$@"
+      "$COVPAGES_IMAGE" "$@"
     ;;
   *)
     build_common_args
