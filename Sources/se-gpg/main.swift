@@ -36,7 +36,8 @@ func printUsage() {
 
       se-gpg config [--ttl <1..300>] [--prefer-auth <touchid|passkey>]
       se-gpg setup-git [--global|--local]       Configure git gpg.program & commit.gpgsign
-      se-gpg agent [--foreground|--stop]        Manage local signing agent
+      se-gpg agent [--foreground] [--tcp-port <PORT>] [--stop]
+                                                Manage local signing agent & Docker TCP bridge
 
     GIT COMPATIBILITY:
       When invoked with gpg flags (e.g. `--status-fd=2 -bsau <KEYID>`), se-gpg acts as a
@@ -444,8 +445,24 @@ func cmdAgent(store: ConfigStore, args: [String]) throws {
         return
     }
 
+    var tcpPort: UInt16? = nil
+    if let envPort = ProcessInfo.processInfo.environment["SE_GPG_TCP_PORT"], let parsed = UInt16(envPort) {
+        tcpPort = parsed
+    }
+    var i = 0
+    while i < args.count {
+        if args[i] == "--tcp-port", i + 1 < args.count {
+            i += 1
+            guard let parsed = UInt16(args[i]) else {
+                throw CLIError.invalidArgument("--tcp-port must be a valid TCP port (1..65535)")
+            }
+            tcpPort = parsed
+        }
+        i += 1
+    }
+
     let session = AgentSession(store: store)
-    let server = AgentServer(store: store, session: session)
+    let server = AgentServer(store: store, session: session, tcpPort: tcpPort)
 
     // Register SIGINT / SIGTERM handlers for clean socket cleanup
     let stopQueue = DispatchQueue(label: "com.yongjhih.se-gpg.signals")

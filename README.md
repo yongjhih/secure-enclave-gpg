@@ -1,6 +1,10 @@
 # secure-enclave-gpg (`se-gpg`)
 
-[English](README.md) | [繁體中文](README.zh-TW.md) | [Documentation & Use Cases (GitHub Pages)](https://yongjhih.github.io/secure-enclave-gpg/)
+[English](README.md) | [繁體中文](README.zh-TW.md) | [Documentation (GitHub Pages)](https://yongjhih.github.io/secure-enclave-gpg/) | [Coverage Report (covpages)](https://yongjhih.github.io/secure-enclave-gpg/covpages/)
+
+[![Coverage](https://yongjhih.github.io/secure-enclave-gpg/covpages/badge.svg)](https://yongjhih.github.io/secure-enclave-gpg/covpages/)
+[![Devcontainer](https://img.shields.io/badge/devcontainer-ready-blue.svg)](.devcontainer/README.md)
+[![Docker](https://img.shields.io/badge/docker--wrapper-ready-informational.svg)](docs/DOCKER.md)
 
 **Real OpenPGP (GPG) Git commit & tag signing backed by Apple Secure Enclave (ECDSA NIST P-256), with a strict hardware-capped 5-minute auto-sign window and Touch ID / WebAuthn Passkey re-activation.**
 
@@ -116,7 +120,15 @@ git verify-commit HEAD
 | `se-gpg passkey remove` | Remove registered Passkey |
 | `se-gpg config [--ttl 1..300] [--prefer-auth touchid\|passkey]` | Update runtime TTL cap and default re-activation method |
 | `se-gpg setup-git [--global\|--local]` | Configure `gpg.format`, `gpg.program`, `user.signingkey`, `commit.gpgsign`, `tag.gpgsign` |
-| `se-gpg agent [--foreground\|--stop]` | Manage the per-user Unix socket agent |
+| `se-gpg agent [--foreground] [--tcp-port <PORT>] [--stop]` | Manage local Unix socket agent & authenticated localhost TCP bridge for Docker / Dev Containers |
+
+---
+
+## Dev Container, Docker-Wrapper & Covpages
+
+- **Dev Container (`.devcontainer/`)**: Develop inside a Linux VS Code Dev Container while signing Git commits using your **macOS host's Apple Secure Enclave** over `host.docker.internal:19823` (`key.se` is never mounted into the container). See [.devcontainer/README.md](.devcontainer/README.md).
+- **Docker-Wrapper CLI (`bin/se-gpg-docker.sh`)**: Zero-setup wrapper for Docker/Podman (`build`, `shell`, `run`, `status`, `unlock`, `lock`, `covpages`) that auto-starts the authenticated host bridge and configures `/usr/local/bin/se-gpg-remote`. See [docs/DOCKER.md](docs/DOCKER.md).
+- **Covpages Coverage Dashboard (`docs/covpages/`)**: Run `./scripts/generate-covpages.sh` to collect Swift LLVM LCOV coverage and build the GitHub Primer coverage dashboard at [`docs/covpages/`](https://yongjhih.github.io/secure-enclave-gpg/covpages/).
 
 ---
 

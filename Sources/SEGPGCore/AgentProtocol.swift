@@ -22,17 +22,21 @@ public struct AgentRequest: Codable, Sendable {
     public let authMethod: AgentAuthRequestMethod?
     /// Human-readable reason shown in Touch ID / Passkey prompt
     public let reason: String?
+    /// Bearer token required for localhost TCP bridge connections (Docker / Devcontainer)
+    public let authToken: String?
 
     public init(
         action: Action,
         payloadBase64: String? = nil,
         authMethod: AgentAuthRequestMethod? = nil,
-        reason: String? = nil
+        reason: String? = nil,
+        authToken: String? = nil
     ) {
         self.action = action
         self.payloadBase64 = payloadBase64
         self.authMethod = authMethod
         self.reason = reason
+        self.authToken = authToken
     }
 }
 

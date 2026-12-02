@@ -125,6 +125,8 @@ public final class ConfigStore: Sendable {
     public var socketURL: URL { homeDir.appendingPathComponent("agent.sock") }
     public var pidURL: URL { homeDir.appendingPathComponent("agent.pid") }
     public var logURL: URL { homeDir.appendingPathComponent("agent.log") }
+    public var bridgeTokenURL: URL { homeDir.appendingPathComponent("bridge.token") }
+    public var bridgePortURL: URL { homeDir.appendingPathComponent("bridge.port") }
 
     public init(homeDir: URL? = nil) {
         if let homeDir {
@@ -195,6 +197,24 @@ public final class ConfigStore: Sendable {
             throw ConfigStoreError.notInitialized(homeDir)
         }
         return try String(contentsOf: publicKeyURL, encoding: .utf8)
+    }
+
+    /// Loads or creates a 32-byte hex bearer token (`0600`) used to authenticate
+    /// localhost TCP bridge clients (e.g. Docker containers / VS Code Dev Containers).
+    public func ensureBridgeToken() throws -> String {
+        try ensureHomeDirectory()
+        if FileManager.default.fileExists(atPath: bridgeTokenURL.path) {
+            let existing = try String(contentsOf: bridgeTokenURL, encoding: .utf8)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if existing.count >= 32 {
+                return existing
+            }
+        }
+        var bytes = [UInt8](repeating: 0, count: 32)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let token = bytes.map { String(format: "%02x", $0) }.joined()
+        try writeRestrictedFile(Data((token + "\n").utf8), to: bridgeTokenURL, mode: 0o600)
+        return token
     }
 
     public func resolveRealGPGPath(config: SEGPGConfig? = nil) -> String {

@@ -1,0 +1,37 @@
+name: Coverage (covpages)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-coverage:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js (for covpages)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install GnuPG for OpenPGP verification tests
+        run: brew install gnupg
+
+      - name: Run Swift tests with LLVM coverage & generate covpages
+        run: ./scripts/generate-covpages.sh
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: covpages-report
+          path: docs/covpages

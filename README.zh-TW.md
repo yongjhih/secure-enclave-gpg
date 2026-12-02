@@ -1,6 +1,10 @@
 # secure-enclave-gpg (`se-gpg`)
 
-[English](README.md) | [繁體中文](README.zh-TW.md) | [線上文件與應用場景 (GitHub Pages)](https://yongjhih.github.io/secure-enclave-gpg/)
+[English](README.md) | [繁體中文](README.zh-TW.md) | [線上文件 (GitHub Pages)](https://yongjhih.github.io/secure-enclave-gpg/) | [覆蓋率報告 (covpages)](https://yongjhih.github.io/secure-enclave-gpg/covpages/)
+
+[![Coverage](https://yongjhih.github.io/secure-enclave-gpg/covpages/badge.svg)](https://yongjhih.github.io/secure-enclave-gpg/covpages/)
+[![Devcontainer](https://img.shields.io/badge/devcontainer-ready-blue.svg)](.devcontainer/README.md)
+[![Docker](https://img.shields.io/badge/docker--wrapper-ready-informational.svg)](docs/DOCKER.md)
 
 **基於 macOS Apple Secure Enclave（ECDSA NIST P-256）的真正 OpenPGP (GPG) Git 簽章工具：私鑰永不離開硬體晶片、內建嚴格 5 分鐘免重複驗證視窗，超時自動以 Touch ID / WebAuthn Passkey 重新激活。**
 
@@ -126,7 +130,15 @@ se-gpg lock
 | `se-gpg passkey remove` | 移除已註冊的 Passkey |
 | `se-gpg config [--ttl 1..300] [--prefer-auth touchid\|passkey]` | 調整超時秒數上限（≤ 300s）與預設激活方式 |
 | `se-gpg setup-git [--global\|--local]` | 自動設定 `gpg.format`、`gpg.program`、`user.signingkey`、`commit.gpgsign`、`tag.gpgsign` |
-| `se-gpg agent [--foreground\|--stop]` | 管理本機簽章 agent |
+| `se-gpg agent [--foreground] [--tcp-port <PORT>] [--stop]` | 管理本機 Unix socket agent 與供 Docker / Dev Container 使用之驗證 TCP bridge |
+
+---
+
+## Dev Container、Docker-Wrapper 與 Covpages
+
+- **Dev Container（`.devcontainer/`）**：在 Linux VS Code Dev Container 內開發，並透過 `host.docker.internal:19823` 遠端呼叫 **macOS 本機的 Apple Secure Enclave** 簽章（私鑰 `key.se` 絕不掛載進容器）。詳見 [.devcontainer/README.md](.devcontainer/README.md)。
+- **Docker-Wrapper CLI（`bin/se-gpg-docker.sh`）**：支援 Docker / Podman（`build`、`shell`、`run`、`status`、`unlock`、`lock`、`covpages`），自動啟動本機驗證 TCP bridge 並於容器內設定 `/usr/local/bin/se-gpg-remote`。詳見 [docs/DOCKER.md](docs/DOCKER.md)。
+- **Covpages 測試覆蓋率報告（`docs/covpages/`）**：執行 `./scripts/generate-covpages.sh` 自動收集 Swift LLVM LCOV 覆蓋率並產出 GitHub Primer 風格覆蓋率網站：[覆蓋率報告](https://yongjhih.github.io/secure-enclave-gpg/covpages/)。
 
 ---
 

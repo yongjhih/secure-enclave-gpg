@@ -479,6 +479,120 @@ final class SEGPGCoreTests: XCTestCase {
         XCTAssertTrue(v2.stderr.contains("Good signature"), v2.stderr)
     }
 
+    func testTCPBridgeAuthAndRemoteContainerClientGitCommit() throws {
+        guard SecureEnclaveSigner.isAvailable else {
+            throw XCTSkip("Secure Enclave unavailable")
+        }
+        let realGPG = "/opt/homebrew/bin/gpg"
+        guard FileManager.default.isExecutableFile(atPath: realGPG) else {
+            throw XCTSkip("gpg not found at \(realGPG)")
+        }
+
+        // Locate bin/se-gpg-remote from repo root
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let remoteClient = repoRoot.appendingPathComponent("bin/se-gpg-remote")
+        guard FileManager.default.fileExists(atPath: remoteClient.path) else {
+            throw XCTSkip("bin/se-gpg-remote not found at \(remoteClient.path)")
+        }
+
+        let tmpRoot = URL(fileURLWithPath: "/tmp/se-gpg-tcp-\(UUID().uuidString.prefix(8))")
+        let seHome = tmpRoot.appendingPathComponent("se")
+        let gpgHome = tmpRoot.appendingPathComponent("gpg")
+        let repoDir = tmpRoot.appendingPathComponent("repo")
+        try FileManager.default.createDirectory(at: seHome, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createDirectory(at: gpgHome, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createDirectory(at: repoDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpRoot) }
+
+        let store = ConfigStore(homeDir: seHome)
+        let signer = SecureEnclaveSigner()
+        let (blob, pubX963) = try signer.createKey(authMode: .hybrid)
+        let created = UInt32(Date().timeIntervalSince1970) - 5
+        let material = try OpenPGP.PublicKeyMaterial(creationTime: created, publicKeyX963: pubX963)
+        let userID = "Container Tester <container@example.com>"
+
+        let (_, armoredPub) = try OpenPGP.buildPublicKeyBlock(material: material, userID: userID) { hashInput in
+            try signer.sign(data: hashInput, keyBlob: blob)
+        }
+        let cfg = SEGPGConfig(
+            keyID: material.keyIDHex(),
+            fingerprint: material.fingerprintHex(),
+            userID: userID,
+            creationTime: created,
+            publicKeyX963Base64: pubX963.base64EncodedString(),
+            authMode: .hybrid,
+            preferredAuth: .touchid,
+            ttlSeconds: 300,
+            realGPGPath: realGPG
+        )
+        try store.saveKeyBlob(blob)
+        try store.saveConfig(cfg)
+        try store.savePublicKeyArmor(armoredPub)
+
+        let imp = runCommand(realGPG, args: ["--batch", "--import"], env: ["GNUPGHOME": gpgHome.path], stdin: Data(armoredPub.utf8))
+        XCTAssertEqual(imp.status, 0, imp.stderr)
+
+        // Start AgentServer with ephemeral localhost TCP bridge (port 0)
+        let auth = MockAuthProvider()
+        let session = AgentSession(store: store, signer: signer, authProvider: auth)
+        let server = AgentServer(store: store, session: session, tcpPort: 0)
+        let started = DispatchSemaphore(value: 0)
+        Thread {
+            started.signal()
+            try? server.start()
+        }.start()
+        started.wait()
+        for _ in 0..<40 {
+            if FileManager.default.fileExists(atPath: store.bridgePortURL.path) { break }
+            usleep(25_000)
+        }
+        defer {
+            let client = AgentClient(store: store)
+            _ = try? client.send(AgentRequest(action: .shutdown), autoStart: false)
+        }
+
+        let portStr = try String(contentsOf: store.bridgePortURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = try String(contentsOf: store.bridgeTokenURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // 1. Wrong token must be rejected
+        let badRes = runCommand("/usr/bin/python3", args: [remoteClient.path, "status"], env: [
+            "SE_GPG_AGENT_HOST": "127.0.0.1",
+            "SE_GPG_AGENT_PORT": portStr,
+            "SE_GPG_BRIDGE_TOKEN": "wrong-token"
+        ])
+        XCTAssertNotEqual(badRes.status, 0)
+        XCTAssertTrue(badRes.stderr.contains("Unauthorized"), badRes.stderr)
+
+        // 2. Valid token works for remote `git commit -S` -> verified by real gpg!
+        let remoteEnv = [
+            "SE_GPG_HOME": seHome.path,
+            "SE_GPG_AGENT_HOST": "127.0.0.1",
+            "SE_GPG_AGENT_PORT": portStr,
+            "SE_GPG_BRIDGE_TOKEN": token,
+            "GNUPGHOME": gpgHome.path,
+            "SE_GPG_REAL_GPG": realGPG
+        ]
+        XCTAssertEqual(runCommand("/usr/bin/git", args: ["init"], cwd: repoDir, env: remoteEnv).status, 0)
+        XCTAssertEqual(runCommand("/usr/bin/git", args: ["config", "user.name", "Container Tester"], cwd: repoDir, env: remoteEnv).status, 0)
+        XCTAssertEqual(runCommand("/usr/bin/git", args: ["config", "user.email", "container@example.com"], cwd: repoDir, env: remoteEnv).status, 0)
+        XCTAssertEqual(runCommand("/usr/bin/git", args: ["config", "gpg.format", "openpgp"], cwd: repoDir, env: remoteEnv).status, 0)
+        XCTAssertEqual(runCommand("/usr/bin/git", args: ["config", "gpg.program", remoteClient.path], cwd: repoDir, env: remoteEnv).status, 0)
+        XCTAssertEqual(runCommand("/usr/bin/git", args: ["config", "user.signingkey", cfg.keyID], cwd: repoDir, env: remoteEnv).status, 0)
+        XCTAssertEqual(runCommand("/usr/bin/git", args: ["config", "commit.gpgsign", "true"], cwd: repoDir, env: remoteEnv).status, 0)
+
+        try Data("from container\n".utf8).write(to: repoDir.appendingPathComponent("docker.txt"))
+        XCTAssertEqual(runCommand("/usr/bin/git", args: ["add", "docker.txt"], cwd: repoDir, env: remoteEnv).status, 0)
+        let commitRes = runCommand("/usr/bin/git", args: ["commit", "-m", "Signed from container over TCP bridge"], cwd: repoDir, env: remoteEnv)
+        XCTAssertEqual(commitRes.status, 0, "Remote commit failed:\n\(commitRes.stdout)\n\(commitRes.stderr)")
+
+        let verifyRes = runCommand("/usr/bin/git", args: ["verify-commit", "HEAD"], cwd: repoDir, env: remoteEnv)
+        XCTAssertEqual(verifyRes.status, 0, "verify-commit failed:\n\(verifyRes.stderr)")
+        XCTAssertTrue(verifyRes.stderr.contains("Good signature"), verifyRes.stderr)
+    }
+
     // MARK: - Helper
 
     private func runCommand(

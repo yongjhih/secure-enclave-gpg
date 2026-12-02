@@ -1,0 +1,276 @@
+[
+  {
+    "commit": {
+      "sha": "03ef3696d89fc1f4e397f51a52bd4611c8c4b994",
+      "shortSha": "03ef369",
+      "message": "Redesign /docs in GitHub Primer style (Impeccable) and add Passkey auto-close/focus-return",
+      "author": "Yongjhih Chen",
+      "date": "2026-12-02T11:32:27.000Z",
+      "branch": "main"
+    },
+    "summary": {
+      "lines": {
+        "total": 2254,
+        "covered": 1354,
+        "skipped": 900,
+        "pct": 60.07
+      },
+      "functions": {
+        "total": 189,
+        "covered": 134,
+        "skipped": 55,
+        "pct": 70.9
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "folderSummaries": {
+      "": {
+        "lines": {
+          "total": 2254,
+          "covered": 1354,
+          "skipped": 900,
+          "pct": 60.07
+        },
+        "functions": {
+          "total": 189,
+          "covered": 134,
+          "skipped": 55,
+          "pct": 70.9
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources": {
+        "lines": {
+          "total": 2254,
+          "covered": 1354,
+          "skipped": 900,
+          "pct": 60.07
+        },
+        "functions": {
+          "total": 189,
+          "covered": 134,
+          "skipped": 55,
+          "pct": 70.9
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore": {
+        "lines": {
+          "total": 2254,
+          "covered": 1354,
+          "skipped": 900,
+          "pct": 60.07
+        },
+        "functions": {
+          "total": 189,
+          "covered": 134,
+          "skipped": 55,
+          "pct": 70.9
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      }
+    },
+    "fileSummaries": {
+      "Sources/SEGPGCore/AgentClient.swift": {
+        "lines": {
+          "total": 176,
+          "covered": 108,
+          "skipped": 68,
+          "pct": 61.36
+        },
+        "functions": {
+          "total": 13,
+          "covered": 8,
+          "skipped": 5,
+          "pct": 61.54
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore/AgentProtocol.swift": {
+        "lines": {
+          "total": 32,
+          "covered": 32,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 5,
+          "covered": 5,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore/AgentServer.swift": {
+        "lines": {
+          "total": 347,
+          "covered": 289,
+          "skipped": 58,
+          "pct": 83.29
+        },
+        "functions": {
+          "total": 26,
+          "covered": 23,
+          "skipped": 3,
+          "pct": 88.46
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore/AgentSession.swift": {
+        "lines": {
+          "total": 192,
+          "covered": 166,
+          "skipped": 26,
+          "pct": 86.46
+        },
+        "functions": {
+          "total": 19,
+          "covered": 15,
+          "skipped": 4,
+          "pct": 78.95
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore/ConfigStore.swift": {
+        "lines": {
+          "total": 157,
+          "covered": 104,
+          "skipped": 53,
+          "pct": 66.24
+        },
+        "functions": {
+          "total": 27,
+          "covered": 21,
+          "skipped": 6,
+          "pct": 77.78
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore/GPGCLIParser.swift": {
+        "lines": {
+          "total": 143,
+          "covered": 101,
+          "skipped": 42,
+          "pct": 70.63
+        },
+        "functions": {
+          "total": 17,
+          "covered": 15,
+          "skipped": 2,
+          "pct": 88.24
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore/OpenPGP.swift": {
+        "lines": {
+          "total": 293,
+          "covered": 264,
+          "skipped": 29,
+          "pct": 90.1
+        },
+        "functions": {
+          "total": 25,
+          "covered": 24,
+          "skipped": 1,
+          "pct": 96
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore/SecureEnclaveSigner.swift": {
+        "lines": {
+          "total": 103,
+          "covered": 42,
+          "skipped": 61,
+          "pct": 40.78
+        },
+        "functions": {
+          "total": 10,
+          "covered": 4,
+          "skipped": 6,
+          "pct": 40
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "Sources/SEGPGCore/WebAuthnPasskey.swift": {
+        "lines": {
+          "total": 811,
+          "covered": 248,
+          "skipped": 563,
+          "pct": 30.58
+        },
+        "functions": {
+          "total": 47,
+          "covered": 19,
+          "skipped": 28,
+          "pct": 40.43
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      }
+    }
+  }
+]

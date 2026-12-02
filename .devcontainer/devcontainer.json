@@ -1,0 +1,40 @@
+{
+  "name": "secure-enclave-gpg Dev Container",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+  },
+  "runArgs": [
+    "--add-host=host.docker.internal:host-gateway"
+  ],
+  "containerEnv": {
+    "SE_GPG_AGENT_HOST": "host.docker.internal",
+    "SE_GPG_AGENT_PORT": "19823",
+    "SE_GPG_HOME": "/home/vscode/.se-gpg"
+  },
+  "mounts": [
+    "source=${localEnv:HOME}/.se-gpg/config.json,target=/home/vscode/.se-gpg/config.json,type=bind,readonly",
+    "source=${localEnv:HOME}/.se-gpg/public.asc,target=/home/vscode/.se-gpg/public.asc,type=bind,readonly",
+    "source=${localEnv:HOME}/.se-gpg/bridge.token,target=/home/vscode/.se-gpg/bridge.token,type=bind,readonly"
+  ],
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "sswg.swift-lang",
+        "ryanluker.vscode-coverage-gutters",
+        "eamodio.gitlens"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "editor.formatOnSave": true
+      }
+    }
+  },
+  "remoteUser": "vscode"
+}

@@ -21,17 +21,22 @@ public enum AgentServerError: Error, LocalizedError {
     }
 }
 
-/// Local per-user Unix domain socket daemon serving Secure Enclave signing requests.
+/// Local per-user Unix domain socket daemon serving Secure Enclave signing requests,
+/// with an optional authenticated localhost (`127.0.0.1`) TCP bridge for Docker / Dev Containers.
 public final class AgentServer {
     private let store: ConfigStore
     private let session: AgentSession
+    private let tcpPort: UInt16?
     private var listenFD: Int32 = -1
+    private var tcpListenFD: Int32 = -1
+    private var bridgeToken: String?
     private var shouldStop = false
     private let stopLock = NSLock()
 
-    public init(store: ConfigStore, session: AgentSession) {
+    public init(store: ConfigStore, session: AgentSession, tcpPort: UInt16? = nil) {
         self.store = store
         self.session = session
+        self.tcpPort = tcpPort
     }
 
     public func start() throws {
@@ -82,6 +87,17 @@ public final class AgentServer {
         }
 
         self.listenFD = fd
+
+        // Optional localhost TCP bridge for Docker / Dev Container signing
+        if let requestedPort = tcpPort {
+            let token = try store.ensureBridgeToken()
+            self.bridgeToken = token
+            let (tfd, actualPort) = try bindLocalhostTCP(port: requestedPort)
+            self.tcpListenFD = tfd
+            try? "\(actualPort)\n".write(to: store.bridgePortURL, atomically: true, encoding: .utf8)
+            chmod(store.bridgePortURL.path, 0o600)
+        }
+
         try? "\(getpid())\n".write(to: store.pidURL, atomically: true, encoding: .utf8)
         chmod(store.pidURL.path, 0o600)
 
@@ -91,13 +107,24 @@ public final class AgentServer {
                 Darwin.close(listenFD)
                 listenFD = -1
             }
+            if tcpListenFD >= 0 {
+                Darwin.close(tcpListenFD)
+                tcpListenFD = -1
+            }
             unlink(sockPath)
             try? FileManager.default.removeItem(at: store.pidURL)
+            try? FileManager.default.removeItem(at: store.bridgePortURL)
         }
 
         while !isStopped() {
-            var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-            let ready = Darwin.poll(&pfd, 1, 500)
+            var pfds: [pollfd] = [pollfd(fd: fd, events: Int16(POLLIN), revents: 0)]
+            if tcpListenFD >= 0 {
+                pfds.append(pollfd(fd: tcpListenFD, events: Int16(POLLIN), revents: 0))
+            }
+
+            let ready = pfds.withUnsafeMutableBufferPointer { buf in
+                Darwin.poll(buf.baseAddress, nfds_t(buf.count), 500)
+            }
             if ready < 0 {
                 if errno == EINTR { continue }
                 break
@@ -106,10 +133,18 @@ public final class AgentServer {
                 continue
             }
 
-            let clientFD = Darwin.accept(fd, nil, nil)
-            if clientFD < 0 { continue }
-
-            handleClient(fd: clientFD)
+            if (pfds[0].revents & Int16(POLLIN)) != 0 {
+                let clientFD = Darwin.accept(fd, nil, nil)
+                if clientFD >= 0 {
+                    handleClient(fd: clientFD, isTCP: false)
+                }
+            }
+            if pfds.count > 1, (pfds[1].revents & Int16(POLLIN)) != 0 {
+                let clientFD = Darwin.accept(tcpListenFD, nil, nil)
+                if clientFD >= 0 {
+                    handleClient(fd: clientFD, isTCP: true)
+                }
+            }
         }
     }
 
@@ -125,15 +160,68 @@ public final class AgentServer {
         return shouldStop
     }
 
-    private func handleClient(fd: Int32) {
+    private func bindLocalhostTCP(port: UInt16) throws -> (Int32, UInt16) {
+        let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else {
+            throw AgentServerError.socketFailed(errno)
+        }
+        var yes: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
+
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+
+        let bindRes = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard bindRes == 0 else {
+            let err = errno
+            Darwin.close(fd)
+            throw AgentServerError.bindFailed(err)
+        }
+        guard Darwin.listen(fd, 16) == 0 else {
+            let err = errno
+            Darwin.close(fd)
+            throw AgentServerError.listenFailed(err)
+        }
+
+        var assigned = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &assigned) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.getsockname(fd, $0, &len)
+            }
+        }
+        return (fd, UInt16(bigEndian: assigned.sin_port))
+    }
+
+    private func constantTimeEquals(_ a: String, _ b: String) -> Bool {
+        let ab = Array(a.utf8)
+        let bb = Array(b.utf8)
+        guard ab.count == bb.count, !ab.isEmpty else { return false }
+        var diff: UInt8 = 0
+        for i in 0..<ab.count {
+            diff |= ab[i] ^ bb[i]
+        }
+        return diff == 0
+    }
+
+    private func handleClient(fd: Int32, isTCP: Bool) {
         defer { Darwin.close(fd) }
 
-        // Enforce same-user peer credentials
-        var peerUID: uid_t = 0
-        var peerGID: gid_t = 0
-        guard Darwin.getpeereid(fd, &peerUID, &peerGID) == 0, peerUID == geteuid() else {
-            sendResponse(.failure("Unauthorized peer UID"), fd: fd)
-            return
+        if !isTCP {
+            // Enforce same-user peer credentials on Unix domain socket
+            var peerUID: uid_t = 0
+            var peerGID: gid_t = 0
+            guard Darwin.getpeereid(fd, &peerUID, &peerGID) == 0, peerUID == geteuid() else {
+                sendResponse(.failure("Unauthorized peer UID"), fd: fd)
+                return
+            }
         }
 
         guard let line = readLine(fd: fd) else {
@@ -146,6 +234,20 @@ public final class AgentServer {
         } catch {
             sendResponse(.failure("Malformed request: \(error.localizedDescription)"), fd: fd)
             return
+        }
+
+        if isTCP {
+            guard let expected = bridgeToken,
+                  let provided = request.authToken,
+                  constantTimeEquals(provided, expected) else {
+                sendResponse(.failure("Unauthorized TCP bridge token"), fd: fd)
+                return
+            }
+            // Do not allow remote container clients to shut down the host agent
+            if request.action == .shutdown {
+                sendResponse(.failure("Shutdown is restricted to local Unix socket"), fd: fd)
+                return
+            }
         }
 
         let response = dispatch(request)

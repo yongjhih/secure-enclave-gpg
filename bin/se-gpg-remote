@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""
+se-gpg-remote: Zero-dependency portable OpenPGP (ECDSA P-256) Git signing client
+for Linux Docker containers and Dev Containers.
+
+Connects to the macOS host `se-gpg agent --tcp-port <PORT>` over an authenticated
+localhost TCP bridge (e.g. host.docker.internal:<PORT>). Private keys never enter
+the container; signing occurs strictly inside the macOS host's Apple Secure Enclave.
+"""
+from __future__ import annotations
+
+import base64
+from typing import Optional, Tuple, List
+import hashlib
+import json
+import os
+import shutil
+import socket
+import struct
+import sys
+import time
+
+
+def env_home() -> str:
+    return os.path.expanduser(os.environ.get("SE_GPG_HOME", "~/.se-gpg"))
+
+
+def read_token() -> str:
+    tok = os.environ.get("SE_GPG_BRIDGE_TOKEN", "").strip()
+    if tok:
+        return tok
+    token_path = os.path.join(env_home(), "bridge.token")
+    if os.path.exists(token_path):
+        with open(token_path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    raise RuntimeError(
+        "Missing bridge token. Set SE_GPG_BRIDGE_TOKEN or mount bridge.token into SE_GPG_HOME."
+    )
+
+
+def resolve_endpoint() -> tuple[str, int]:
+    host = os.environ.get("SE_GPG_AGENT_HOST", "host.docker.internal")
+    port_str = os.environ.get("SE_GPG_AGENT_PORT", "").strip()
+    if not port_str:
+        port_path = os.path.join(env_home(), "bridge.port")
+        if os.path.exists(port_path):
+            with open(port_path, "r", encoding="utf-8") as f:
+                port_str = f.read().strip()
+    port = int(port_str) if port_str else 19823
+    return host, port
+
+
+def send_request(payload: dict) -> dict:
+    host, port = resolve_endpoint()
+    payload["authToken"] = read_token()
+    raw = (json.dumps(payload) + "\n").encode("utf-8")
+    with socket.create_connection((host, port), timeout=150) as sock:
+        sock.sendall(raw)
+        chunks = []
+        while True:
+            data = sock.recv(4096)
+            if not data:
+                break
+            nl = data.find(b"\n")
+            if nl != -1:
+                chunks.append(data[:nl])
+                break
+            chunks.append(data)
+    if not chunks:
+        raise RuntimeError("Empty response from se-gpg host agent")
+    return json.loads(b"".join(chunks).decode("utf-8"))
+
+
+# --- RFC 4880 / RFC 6637 OpenPGP v4 ECDSA P-256 detached signature helpers ---
+
+def encode_mpi(data: bytes) -> bytes:
+    trimmed = data.lstrip(b"\x00")
+    if not trimmed:
+        return b"\x00\x00"
+    bits = (len(trimmed) - 1) * 8 + trimmed[0].bit_length()
+    return struct.pack(">H", bits) + trimmed
+
+
+def encode_packet(tag: int, body: bytes) -> bytes:
+    header = bytes([0xC0 | (tag & 0x3F)])
+    n = len(body)
+    if n < 192:
+        length = bytes([n])
+    elif n < 8384:
+        adj = n - 192
+        length = bytes([(adj >> 8) + 192, adj & 0xFF])
+    else:
+        length = b"\xFF" + struct.pack(">I", n)
+    return header + length + body
+
+
+def encode_subpacket(sub_type: int, payload: bytes) -> bytes:
+    n = 1 + len(payload)
+    if n < 192:
+        length = bytes([n])
+    elif n < 16320:
+        adj = n - 192
+        length = bytes([(adj >> 8) + 192, adj & 0xFF])
+    else:
+        length = b"\xFF" + struct.pack(">I", n)
+    return length + bytes([sub_type]) + payload
+
+
+def crc24(data: bytes) -> int:
+    crc = 0xB704CE
+    for b in data:
+        crc ^= b << 16
+        for _ in range(8):
+            crc <<= 1
+            if crc & 0x1000000:
+                crc ^= 0x1864CFB
+    return crc & 0xFFFFFF
+
+
+def ascii_armor(block_type: str, payload: bytes) -> str:
+    b64 = base64.b64encode(payload).decode("ascii")
+    lines = [f"-----BEGIN {block_type}-----", ""]
+    for i in range(0, len(b64), 64):
+        lines.append(b64[i : i + 64])
+    c = crc24(payload)
+    crc_bytes = bytes([(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF])
+    lines.append("=" + base64.b64encode(crc_bytes).decode("ascii"))
+    lines.append(f"-----END {block_type}-----")
+    return "\n".join(lines) + "\n"
+
+
+def exec_real_gpg(args: list[str]) -> None:
+    gpg_bin = os.environ.get("SE_GPG_REAL_GPG") or shutil.which("gpg") or "/usr/bin/gpg"
+    os.execv(gpg_bin, [gpg_bin] + args)
+
+
+def parse_gpg_args(args: list[str]) -> dict:
+    parsed = {
+        "is_sign": False,
+        "is_detach": False,
+        "is_armor": False,
+        "is_verify": False,
+        "status_fd": None,
+        "local_user": None,
+        "output_file": None,
+        "positional": [],
+    }
+    i = 0
+    end_flags = False
+    while i < len(args):
+        arg = args[i]
+        if end_flags or arg == "-":
+            parsed["positional"].append(arg)
+            i += 1
+            continue
+        if arg == "--":
+            end_flags = True
+            i += 1
+            continue
+        if arg.startswith("--"):
+            if arg == "--sign":
+                parsed["is_sign"] = True
+            elif arg == "--detach-sign":
+                parsed["is_detach"] = True
+            elif arg == "--armor":
+                parsed["is_armor"] = True
+            elif arg == "--verify":
+                parsed["is_verify"] = True
+            elif arg.startswith("--status-fd="):
+                parsed["status_fd"] = int(arg.split("=", 1)[1])
+            elif arg == "--status-fd" and i + 1 < len(args):
+                i += 1
+                parsed["status_fd"] = int(args[i])
+            elif arg.startswith("--local-user="):
+                parsed["local_user"] = arg.split("=", 1)[1]
+            elif arg == "--local-user" and i + 1 < len(args):
+                i += 1
+                parsed["local_user"] = args[i]
+            elif arg.startswith("--output="):
+                parsed["output_file"] = arg.split("=", 1)[1]
+            elif arg == "--output" and i + 1 < len(args):
+                i += 1
+                parsed["output_file"] = args[i]
+            i += 1
+            continue
+        if arg.startswith("-") and len(arg) > 1:
+            chars = arg[1:]
+            j = 0
+            while j < len(chars):
+                c = chars[j]
+                if c == "s":
+                    parsed["is_sign"] = True
+                elif c == "b":
+                    parsed["is_detach"] = True
+                elif c == "a":
+                    parsed["is_armor"] = True
+                elif c == "u":
+                    if j + 1 < len(chars):
+                        parsed["local_user"] = chars[j + 1 :]
+                        break
+                    elif i + 1 < len(args):
+                        i += 1
+                        parsed["local_user"] = args[i]
+                elif c == "o":
+                    if j + 1 < len(chars):
+                        parsed["output_file"] = chars[j + 1 :]
+                        break
+                    elif i + 1 < len(args):
+                        i += 1
+                        parsed["output_file"] = args[i]
+                j += 1
+            i += 1
+            continue
+        parsed["positional"].append(arg)
+        i += 1
+    return parsed
+
+
+def key_matches(requested: str | None, key_id: str, fingerprint: str) -> bool:
+    if not requested:
+        return True
+    cleaned = requested.strip().rstrip("!")
+    if cleaned.lower().startswith("0x"):
+        cleaned = cleaned[2:]
+    upper = cleaned.upper()
+    return upper == key_id.upper() or upper == fingerprint.upper() or (
+        len(upper) >= 8 and fingerprint.upper().endswith(upper)
+    )
+
+
+def write_status(fd: int | None, text: str) -> None:
+    if fd is not None:
+        os.write(fd, text.encode("utf-8"))
+
+
+def get_key_identity() -> tuple[str, str]:
+    cfg_path = os.path.join(env_home(), "config.json")
+    if os.path.exists(cfg_path):
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+            return cfg["keyID"], cfg["fingerprint"]
+    resp = send_request({"action": "status"})
+    if not resp.get("ok") or not resp.get("status"):
+        raise RuntimeError(resp.get("error", "Failed to query se-gpg host agent"))
+    st = resp["status"]
+    return st["keyID"], st["fingerprint"]
+
+
+def handle_gpg_compat(args: list[str]) -> None:
+    parsed = parse_gpg_args(args)
+    if not ((parsed["is_sign"] or parsed["is_detach"]) and not parsed["is_verify"]):
+        exec_real_gpg(args)
+
+    key_id_hex, fp_hex = get_key_identity()
+    if not key_matches(parsed["local_user"], key_id_hex, fp_hex):
+        exec_real_gpg(args)
+
+    if parsed["positional"] and parsed["positional"][0] != "-":
+        with open(parsed["positional"][0], "rb") as f:
+            document = f.read()
+    else:
+        document = sys.stdin.buffer.read()
+
+    fp_bytes = bytes.fromhex(fp_hex)
+    key_id_bytes = bytes.fromhex(key_id_hex)
+    timestamp = int(time.time())
+
+    hashed = encode_subpacket(33, b"\x04" + fp_bytes) + encode_subpacket(
+        2, struct.pack(">I", timestamp)
+    )
+    unhashed = encode_subpacket(16, key_id_bytes)
+    sig_prefix = (
+        bytes([0x04, 0x00, 19, 8]) + struct.pack(">H", len(hashed)) + hashed
+    )
+    hash_input = document + sig_prefix + b"\x04\xFF" + struct.pack(">I", len(sig_prefix))
+    digest = hashlib.sha256(hash_input).digest()
+
+    write_status(parsed["status_fd"], "[GNUPG:] BEGIN_SIGNING H8\n")
+
+    resp = send_request(
+        {
+            "action": "sign",
+            "payloadBase64": base64.b64encode(hash_input).decode("ascii"),
+            "authMethod": "auto",
+            "reason": f"Sign container git commit with Secure Enclave GPG key {key_id_hex}",
+        }
+    )
+    if not resp.get("ok") or not resp.get("signatureBase64"):
+        raise RuntimeError(resp.get("error", "Host se-gpg agent rejected signing request"))
+
+    raw_sig = base64.b64decode(resp["signatureBase64"])
+    if len(raw_sig) != 64:
+        raise RuntimeError(f"Invalid ECDSA P-256 signature length: {len(raw_sig)}")
+
+    sig_body = (
+        sig_prefix
+        + struct.pack(">H", len(unhashed))
+        + unhashed
+        + digest[:2]
+        + encode_mpi(raw_sig[:32])
+        + encode_mpi(raw_sig[32:])
+    )
+    packet = encode_packet(2, sig_body)
+    output_bytes = (
+        ascii_armor("PGP SIGNATURE", packet).encode("ascii")
+        if parsed["is_armor"]
+        else packet
+    )
+
+    if parsed["output_file"] and parsed["output_file"] != "-":
+        with open(parsed["output_file"], "wb") as f:
+            f.write(output_bytes)
+    else:
+        sys.stdout.buffer.write(output_bytes)
+        sys.stdout.buffer.flush()
+
+    write_status(
+        parsed["status_fd"],
+        f"[GNUPG:] SIG_CREATED D 19 8 00 {timestamp} {fp_hex}\n",
+    )
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help", "help"):
+        print(
+            "se-gpg-remote — Portable container GPG client for macOS Secure Enclave host bridge\n"
+            "Usage:\n"
+            "  se-gpg-remote status\n"
+            "  se-gpg-remote unlock [--touchid|--passkey]\n"
+            "  se-gpg-remote lock\n"
+            "  (or configure as `git config gpg.program /usr/local/bin/se-gpg-remote`)"
+        )
+        return
+
+    cmd = args[0]
+    if cmd == "status":
+        resp = send_request({"action": "status"})
+        if not resp.get("ok"):
+            raise RuntimeError(resp.get("error", "status failed"))
+        st = resp["status"]
+        print(
+            f"se-gpg-remote (host {resolve_endpoint()[0]}:{resolve_endpoint()[1]}):\n"
+            f"  Session:     {'UNLOCKED (' + str(st['remainingSeconds']) + 's remaining, via ' + str(st.get('unlockedBy')) + ')' if st['unlocked'] else 'LOCKED'}\n"
+            f"  Auth Mode:   {st['authMode']} (preferred: {st['preferredAuth']})\n"
+            f"  Key ID:      {st['keyID']}\n"
+            f"  Fingerprint: {st['fingerprint']}"
+        )
+    elif cmd == "unlock":
+        method = "auto"
+        if "--touchid" in args[1:]:
+            method = "touchid"
+        elif "--passkey" in args[1:]:
+            method = "passkey"
+        resp = send_request({"action": "unlock", "authMethod": method})
+        if not resp.get("ok"):
+            raise RuntimeError(resp.get("error", "unlock failed"))
+        st = resp["status"]
+        print(f"Unlocked host se-gpg session via {st.get('unlockedBy')} ({st['remainingSeconds']}s remaining).")
+    elif cmd == "lock":
+        resp = send_request({"action": "lock"})
+        if not resp.get("ok"):
+            raise RuntimeError(resp.get("error", "lock failed"))
+        print("Locked host se-gpg session.")
+    elif cmd.startswith("-"):
+        handle_gpg_compat(args)
+    else:
+        raise RuntimeError(f"Unknown command: {cmd}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        sys.stderr.write(f"se-gpg-remote error: {exc}\n")
+        sys.exit(1)
