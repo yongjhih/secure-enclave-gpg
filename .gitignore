@@ -4,3 +4,5 @@
 *.xcodeproj
 xcuserdata/
 coverage/
+__pycache__/
+*.pyc
