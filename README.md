@@ -1,99 +1,143 @@
 # secure-enclave-gpg (`se-gpg`)
 
-A zero-dependency macOS Swift CLI that brings **real OpenPGP (GPG) commit & tag signing** backed by **Apple Secure Enclave (ECDSA NIST P-256)**, with a **strict hardware-capped auto-sign window (max 5 minutes)** and **Touch ID + WebAuthn/FIDO2 Passkey** re-activation.
+[English](README.md) | [繁體中文](README.zh-TW.md) | [Documentation & Use Cases (GitHub Pages)](https://yongjhih.github.io/secure-enclave-gpg/)
 
-## How It Works
+**Real OpenPGP (GPG) Git commit & tag signing backed by Apple Secure Enclave (ECDSA NIST P-256), with a strict hardware-capped 5-minute auto-sign window and Touch ID / WebAuthn Passkey re-activation.**
 
-1. **Private key never leaves Apple Secure Enclave**:
-   - Uses `CryptoKit.SecureEnclave.P256.Signing.PrivateKey` (NIST P-256).
-   - Stores only the hardware-UID-encrypted opaque `dataRepresentation` blob in `~/.se-gpg/key.se` (`0600`) — non-exportable and bound strictly to this Mac's Secure Enclave.
-2. **100% Standard OpenPGP (RFC 4880 + RFC 6637)**:
-   - Encodes v4 ECDSA NIST P-256 public keys (`OID 1.2.840.10045.3.1.7`), User ID self-certifications, and detached binary signatures.
-   - Verifies natively with `gpg --verify`, `git verify-commit`, and GitHub **Verified** GPG badges.
-   - Acts as a drop-in `git` `gpg.program`: signing goes through Secure Enclave; `--verify` (and keys not managed by `se-gpg`) transparently delegate to real `gpg`.
-3. **Strict ≤ 5-Minute Auto-Sign Window + Touch ID / Passkey Re-Activation**:
-   - A per-user Unix domain socket agent (`~/.se-gpg/agent.sock`, `0600`, peer-UID enforced via `getpeereid`) holds the active session for at most **300 seconds (5 minutes)** — matching macOS `LATouchIDAuthenticationMaximumAllowableReuseDuration`.
-   - Within the window, `git commit` signs automatically without re-prompting.
-   - Once timed out (or after `se-gpg lock`), the agent immediately calls `LAContext.invalidate()`, requiring fresh authentication on the next commit.
-   - Supports two auth modes:
-     - **`touchid` (default — Strict Hardware Enclave ACL)**: Secure Enclave key is created with `[.privateKeyUsage, .userPresence]`. Apple's Secure Enclave chip itself enforces LocalAuthentication (Touch ID / Apple Watch / macOS password). Registering a Passkey enables **Passkey + Touch ID 2FA** (`se-gpg unlock --passkey`).
-     - **`hybrid`**: Private key remains strictly non-exportable inside Secure Enclave (`[.privateKeyUsage]`), and the agent unlocks the ≤5m window via **either** Touch ID **or** a cryptographically verified **WebAuthn/FIDO2 Passkey** (iCloud Keychain, 1Password, Touch ID WebAuthn, or YubiKey via ephemeral `http://localhost:<port>`).
+- **Hardware-bound private key**: Private key is generated inside Apple Secure Enclave and **cannot be exported**. Only the hardware-UID-encrypted opaque token blob is stored on disk (`~/.se-gpg/key.se`, `0600`).
+- **100% Standard OpenPGP (RFC 4880 + RFC 6637)**: Emits standard v4 ECDSA NIST P-256 public keys and detached signatures verified natively by `gpg --verify`, `git verify-commit`, and GitHub's **Verified** badge.
+- **Strict ≤ 5-Minute Auto-Sign Window**: Auto-signs commits seamlessly within the active window (capped at macOS `LATouchIDAuthenticationMaximumAllowableReuseDuration` = `300s`). Automatically invalidates the session on timeout or `se-gpg lock`.
+- **Touch ID + WebAuthn/FIDO2 Passkey**: Supports macOS Touch ID / Apple Watch / system password **and** WebAuthn/FIDO2 Passkeys (iCloud Keychain, 1Password, Touch ID WebAuthn, YubiKey) with zero external dependencies and no Apple Developer certificate required.
 
-## Build & Install
+---
+
+## Application Scenarios
+
+### 1. AI Coding Agents & Automated Git Workflows
+When working with AI coding assistants (e.g., Antigravity, Claude Code, Codex) or automated refactor scripts, you want commits signed **without** leaving an unencrypted GPG key unlocked forever. Unlock `se-gpg` once for up to 5 minutes while actively supervising the session; once timed out, background processes are cryptographically blocked from signing until you tap Passkey / Touch ID again.
+
+### 2. High-Velocity Local Development (`git rebase`, Multi-Commit)
+Interactive rebases, cherry-picks, and rapid commits become painful when hardware tokens demand a physical tap on *every single commit*. `se-gpg` activates once on the first commit and signs every commit in the batch smoothly during the 5-minute window, then automatically locks itself.
+
+### 3. Supply-Chain Security & Enterprise Compliance (SOC 2 / SLSA)
+Organizations often mandate **OpenPGP (GPG)** signatures (not SSH signatures) and prohibit raw private keys on disk. `se-gpg` satisfies both: standard OpenPGP signatures verified by GitHub/GitLab/GnuPG, with non-exportable private keys bound strictly to each Mac's Apple Silicon Secure Enclave—zero extra hardware tokens to procure or lose.
+
+### 4. Dual-Factor Passkey + Biometric Signing (2FA) or Standalone Passkey
+- **`touchid` mode (default, strict hardware ACL)**: The Secure Enclave key carries `[.privateKeyUsage, .userPresence]`. Registering a Passkey (`--prefer-auth passkey`) enforces **2FA (WebAuthn Passkey + Touch ID)** to open each 5-minute signing window.
+- **`hybrid` mode**: The private key still never leaves Secure Enclave (`[.privateKeyUsage]`), while the local agent accepts **either** Touch ID **or** a standalone WebAuthn/FIDO2 Passkey (YubiKey / iCloud / 1Password) to activate each ≤ 5-minute window.
+
+### 5. Open Source Maintainer Release Tagging (`git tag -s`)
+Protect release tags and protected `main` branches with hardware-backed ECDSA P-256 signatures. Even if `~/.se-gpg/key.se` is copied off your machine, it is bound to your Mac's Secure Enclave hardware UID key and useless anywhere else.
+
+### 6. Drop-In Coexistence with Existing GPG Keys
+`se-gpg` acts as Git's `gpg.program`. Signing requests for your Secure Enclave key go through the local agent; `--verify` and any legacy RSA/Ed25519 keys are transparently delegated to your system `gpg`.
+
+---
+
+## Architecture
+
+```text
+git commit / git tag -s
+   │  (--status-fd=2 -bsau <KEYID>)
+   ▼
+se-gpg CLI ──(--verify / other key)──▶ system gpg (/opt/homebrew/bin/gpg)
+   │  (OpenPGP SHA-256 hash input over Unix socket ~/.se-gpg/agent.sock, 0600 + UID check)
+   ▼
+se-gpg agent (strict <= 300s hardware TTL)
+   ├─ Active window? ──────────▶ Sign inside Apple Secure Enclave (ECDSA P-256)
+   └─ Locked / Expired (>5m)? ─▶ Re-activate via Touch ID and/or WebAuthn Passkey
+                                  └─ Cache LAContext <= 300s, auto-invalidate on expiry
+   ▼
+ASCII-armored OpenPGP v4 Signature ──▶ git commit ──▶ GitHub Verified ✅
+```
+
+---
+
+## Quick Start
+
+### 1. Build & Install (macOS 13+, Apple Silicon / T2 with Secure Enclave)
 
 ```bash
+git clone git@github.com:yongjhih/secure-enclave-gpg.git
+cd secure-enclave-gpg
 swift build -c release
 mkdir -p ~/.local/bin
 cp .build/release/se-gpg ~/.local/bin/se-gpg
 ```
 
-Ensure `~/.local/bin` is in your `PATH` (e.g. `export PATH="$HOME/.local/bin:$PATH"` in `~/.zshrc`).
+Ensure `~/.local/bin` is in your `PATH`.
 
-## Quick Start
+### 2. Initialize Your Secure Enclave GPG Key & Configure Git
 
-### 1. Initialize your Secure Enclave GPG key & configure Git
-
-Default strict hardware mode (Touch ID / Apple Watch / macOS password, 5-minute window):
 ```bash
+# Strict hardware .userPresence mode (default TTL: 300s = 5 min)
 se-gpg init --setup-git
-```
 
-Or hybrid mode (allows unlocking with Touch ID **or** standalone WebAuthn Passkey):
-```bash
+# Or hybrid mode (unlock with Touch ID OR standalone Passkey)
 se-gpg init --auth-mode hybrid --setup-git
 ```
 
-Custom window (strictly capped at `300` seconds / 5 minutes):
-```bash
-se-gpg init --ttl 180 --setup-git
-```
-
-### 2. Upload your OpenPGP public key to GitHub
+### 3. Upload Public Key to GitHub
 
 ```bash
+gh auth refresh -s write:gpg_key   # if needed
 se-gpg export-public | gh gpg-key add -
 ```
 
-*(Or copy the output of `se-gpg export-public` into GitHub → Settings → SSH and GPG keys → New GPG key.)*
+Or copy `se-gpg export-public` into **GitHub → Settings → SSH and GPG keys → New GPG key**.
 
-### 3. (Optional) Register a WebAuthn / FIDO2 Passkey
+### 4. (Optional) Register a WebAuthn / FIDO2 Passkey
 
 ```bash
-se-gpg passkey register --label "Mac / YubiKey Passkey"
-```
-
-To prefer Passkey automatically when the 5-minute window expires:
-```bash
+se-gpg passkey register --label "My Mac / YubiKey Passkey"
 se-gpg config --prefer-auth passkey
 ```
 
-### 4. Daily Usage
+### 5. Sign & Verify Commits
 
 ```bash
-# Normal git commits auto-sign within the active 5-minute window;
-# when expired, Touch ID (or Passkey) activates automatically:
 git commit -m "Signed by Apple Secure Enclave"
-
-# Verify with standard git / gpg:
 git verify-commit HEAD
-
-# Inspect session status & remaining seconds:
-se-gpg status
-
-# Manually activate or immediately lock:
-se-gpg unlock             # uses preferred auth (Touch ID by default)
-se-gpg unlock --passkey   # activate via WebAuthn/FIDO2 Passkey
-se-gpg lock               # immediately invalidate active session
 ```
 
-## Testing
+---
+
+## CLI Reference
+
+| Command | Description |
+| :--- | :--- |
+| `se-gpg init [options]` | Generate a Secure Enclave P-256 GPG key (`--name`, `--email`, `--auth-mode touchid\|hybrid`, `--ttl 1..300`, `--setup-git`, `--force`) |
+| `se-gpg status` | Show key ID, fingerprint, agent state, auth mode, Passkey status, and remaining unlock seconds |
+| `se-gpg unlock [--touchid\|--passkey]` | Manually activate the signing window (max 300s) |
+| `se-gpg lock` | Immediately lock and invalidate the active `LAContext` / session |
+| `se-gpg export-public` | Print ASCII-armored OpenPGP public key block |
+| `se-gpg passkey register [--label ...]` | Register a WebAuthn/FIDO2 Passkey via ephemeral `http://localhost:<port>` |
+| `se-gpg passkey auth` | Verify registered Passkey interactively |
+| `se-gpg passkey remove` | Remove registered Passkey |
+| `se-gpg config [--ttl 1..300] [--prefer-auth touchid\|passkey]` | Update runtime TTL cap and default re-activation method |
+| `se-gpg setup-git [--global\|--local]` | Configure `gpg.format`, `gpg.program`, `user.signingkey`, `commit.gpgsign`, `tag.gpgsign` |
+| `se-gpg agent [--foreground\|--stop]` | Manage the per-user Unix socket agent |
+
+---
+
+## Comparison
+
+| Approach | Private Key in Secure Enclave | Standard OpenPGP / GPG | Auto-Sign Window (≤ 5m) | Passkey / WebAuthn Activation |
+| :--- | :---: | :---: | :---: | :---: |
+| **`se-gpg` (`touchid` / `hybrid`)** | **Yes (NIST P-256)** | **Yes (RFC 4880 / 6637)** | **Yes (hard cap 300s)** | **Yes (Built-in ES256 verifier)** |
+| Traditional `gpg` + `pinentry-mac` | No (encrypted file on disk) | Yes | Yes (`gpg-agent`) | No |
+| Git SSH Signing (`Secretive`) | Yes (NIST P-256) | No (SSH format only) | No (always prompt or never) | No |
+
+---
+
+## Security Notes & Testing
+
+- **No Apple Developer certificate required**: Uses Swift `CryptoKit.SecureEnclave.P256.Signing.PrivateKey.dataRepresentation` directly, avoiding `errSecMissingEntitlement (-34018)` seen in C/Go/Rust `Security.framework` CLIs.
+- **Socket & File Permissions**: `~/.se-gpg` (`0700`), `config.json` / `key.se` / `agent.sock` (`0600`), plus `getpeereid()` UID enforcement on every IPC connection.
+- **WebAuthn Verification**: Full CBOR/COSE ES256 parsing, `challenge`, `origin`, `rpIdHash`, `UP` + `UV` flags, `signCount` rollback protection, and `CryptoKit` P-256 ECDSA signature verification.
+
+Run the test suite (includes real Secure Enclave + `gpg --verify` + end-to-end `git commit` / `git verify-commit` tests):
 
 ```bash
 swift test
 ```
-
-Tests verify:
-- Real Apple Secure Enclave P-256 signing + real `gpg --import` + real `gpg --verify`
-- End-to-end `git commit` + `git verify-commit` over Unix domain socket agent (including zero re-prompt within TTL)
-- Strict 300s hardware TTL clamping, expiration, manual locking, and 2FA enforcement
-- WebAuthn CBOR / COSE ES256 / ECDSA P-256 registration & assertion verification (including challenge, origin, UV flag, and signCount rollback checks)
